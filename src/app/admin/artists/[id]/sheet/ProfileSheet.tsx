@@ -2,11 +2,11 @@
 
 import Link from "next/link";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, useTransition } from "react";
-import { createClient } from "@supabase/supabase-js";
 import type { SheetData, SheetWork } from "@/lib/artist-sheet";
 import { formatPrice, formatSize } from "@/components/ArtworkImage";
 import { shrink } from "@/lib/photo-upload";
 import { prepareHeadshotUpload, saveHeadshot } from "./actions";
+import { uploadToSlot } from "@/lib/upload-slot";
 
 const MAX_WORKS = 12;
 const BIO_PT = 10;
@@ -443,8 +443,7 @@ function HeadshotTools({ artistId, owner, headshot, onChange }: { artistId: stri
       try {
         const slot = await prepareHeadshotUpload(artistId);
         const { blob } = await shrink(file, 1600);
-        const supabase = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!);
-        const r = await supabase.storage.from("artworks").uploadToSignedUrl(slot.path, slot.token, blob, { contentType: "image/jpeg" });
+        const r = await uploadToSlot(slot.path, slot.token, blob, "image/jpeg");
         if (r.error) throw new Error(`The photo didn't upload: ${r.error.message}`);
         const src = await saveHeadshot(artistId, slot.path);
         if (src) onChange(src);

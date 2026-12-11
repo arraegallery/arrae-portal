@@ -5,6 +5,7 @@ import { artistsForEmail, signedInEmail } from "@/lib/artist-auth";
 import { IMAGE_BUCKET } from "@/lib/images";
 import { supabaseAdmin } from "@/lib/supabase/server";
 import { teamRoleFor } from "@/lib/team";
+import { fileStore } from "@/lib/object-store";
 
 export const dynamic = "force-dynamic";
 
@@ -21,7 +22,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
   const mine = !!email && d.visibleToArtist && (await artistsForEmail(email)).some((r) => r.id === d.artistId);
   if (!owner && !mine) return new NextResponse("Not found", { status: 404 });
   const download = new URL(req.url).searchParams.has("download") ? { download: d.fileName } : {};
-  const { data, error } = await supabaseAdmin().storage.from(IMAGE_BUCKET).createSignedUrl(d.storagePath, 300, download);
+  const { data, error } = await fileStore().createSignedUrl(d.storagePath, 300, download);
   if (error || !data) return new NextResponse("That file isn't available right now", { status: 404 });
   return NextResponse.redirect(data.signedUrl);
 }

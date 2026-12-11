@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { IMAGE_BUCKET, validImageLink } from "@/lib/images";
+import { r2Get } from "@/lib/object-store";
 
 export const dynamic = "force-dynamic";
 
@@ -32,6 +33,9 @@ async function turn<T>(job: () => Promise<T>): Promise<T> {
 const pause = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 async function download(path: string): Promise<Response | null> {
+  // Files moved to Cloudflare R2 come from there (no rate limit); the rest still from Supabase.
+  const fromR2 = await r2Get(path);
+  if (fromR2) return fromR2;
   const base = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
   if (!base || !key) return null;

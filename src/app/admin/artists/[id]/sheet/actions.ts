@@ -6,6 +6,7 @@ import { db, schema as s } from "@/db";
 import { requireOwner } from "@/lib/team";
 import { IMAGE_BUCKET, signedImageUrls } from "@/lib/images";
 import { supabaseAdmin } from "@/lib/supabase/server";
+import { fileStore } from "@/lib/object-store";
 
 const folder = (artistId: string) => `artists/headshots/${artistId}/`;
 
@@ -13,7 +14,7 @@ const folder = (artistId: string) => `artists/headshots/${artistId}/`;
 export async function prepareHeadshotUpload(artistId: string) {
   await requireOwner();
   const path = `${folder(artistId)}${crypto.randomUUID().replace(/-/g, "").slice(0, 14)}.jpg`;
-  const r = await supabaseAdmin().storage.from(IMAGE_BUCKET).createSignedUploadUrl(path);
+  const r = await fileStore().createSignedUploadUrl(path);
   if (r.error || !r.data) throw new Error(`Couldn't prepare the upload: ${r.error?.message ?? "no slot"}`);
   return { path: r.data.path, token: r.data.token };
 }

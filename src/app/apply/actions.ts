@@ -16,6 +16,7 @@ import { sendSignInLink } from "@/lib/sign-in-link";
 import { parseAmount } from "@/lib/amount";
 import { asResult } from "@/lib/action-result";
 import { inviteForEmail, inviteUsed, liveInvite, rememberInvite } from "@/lib/apply-invites";
+import { fileStore } from "@/lib/object-store";
 
 const rand = () => crypto.randomUUID().replace(/-/g, "").slice(0, 14);
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -95,7 +96,7 @@ export async function prepareApplicationUploads(opts: { photosPerWork: number[];
     const workId = `wrk_${rand()}`;
     works.push({ workId, slots: await createPhotoSlots(workId, Math.max(1, n)) });
   }
-  const storage = supabaseAdmin().storage.from(IMAGE_BUCKET);
+  const storage = fileStore();
   const base = `artists/applicants/${draftId}`;
   let photo = null;
   if (opts.artistPhoto) {

@@ -1,6 +1,6 @@
 "use client";
 
-import { createClient } from "@supabase/supabase-js";
+import { uploadToSlot } from "./upload-slot";
 import type { UploadedPhoto, UploadSlot } from "./photos";
 
 /** Shrinks a photo in the browser to a JPEG no wider or taller than `max` pixels. */
@@ -19,16 +19,14 @@ export async function shrink(file: File, max: number): Promise<{ blob: Blob; w: 
 
 /** Uploads photos into signed slots: a 2400px copy and a 700px copy for grids. */
 export async function uploadPhotos(files: File[], slots: UploadSlot[], onProgress?: (text: string) => void): Promise<UploadedPhoto[]> {
-  const supabase = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!);
-  const bucket = supabase.storage.from("artworks");
   const images: UploadedPhoto[] = [];
   for (let i = 0; i < files.length && i < slots.length; i++) {
     onProgress?.(`Uploading photo ${i + 1} of ${files.length}…`);
     const full = await shrink(files[i], 2400);
     const thumb = await shrink(files[i], 700);
-    const a = await bucket.uploadToSignedUrl(slots[i].full.path, slots[i].full.token, full.blob, { contentType: "image/jpeg" });
+    const a = await uploadToSlot(slots[i].full.path, slots[i].full.token, full.blob, "image/jpeg");
     if (a.error) throw new Error(`Photo ${i + 1} didn't upload: ${a.error.message}`);
-    const b = await bucket.uploadToSignedUrl(slots[i].thumb.path, slots[i].thumb.token, thumb.blob, { contentType: "image/jpeg" });
+    const b = await uploadToSlot(slots[i].thumb.path, slots[i].thumb.token, thumb.blob, "image/jpeg");
     images.push({ path: slots[i].full.path, thumbPath: b.error ? null : slots[i].thumb.path, w: full.w, h: full.h });
   }
   return images;

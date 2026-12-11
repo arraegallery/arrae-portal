@@ -2,6 +2,7 @@ import { and, asc, eq, inArray } from "drizzle-orm";
 import { db, schema as s } from "@/db";
 import { IMAGE_BUCKET, signedImageUrls } from "./images";
 import { supabaseAdmin } from "./supabase/server";
+import { fileStore } from "./object-store";
 
 /** Server-only helpers behind both the ARRAE and the artist photo tools. Callers check who may touch the work. */
 
@@ -14,7 +15,7 @@ export type Photo = { id: string; position: number; thumb: string | null; full: 
 /** Signed upload slots (full image + small copy) inside the work's own folder. */
 export async function createPhotoSlots(workId: string, count: number): Promise<UploadSlot[]> {
   const n = Math.min(Math.max(1, Math.floor(count)), 5);
-  const storage = supabaseAdmin().storage.from(IMAGE_BUCKET);
+  const storage = fileStore();
   const slots: UploadSlot[] = [];
   for (let i = 0; i < n; i++) {
     const base = `works/${workId}/${rand()}`;
@@ -64,7 +65,7 @@ export async function removePhoto(workId: string, imageId: string, keepOne: bool
   await db.delete(s.workImages).where(eq(s.workImages.id, imageId));
   await setOrder(workId, rows.map((r) => r.id).filter((id) => id !== imageId));
   const paths = [target.storagePath, target.thumbPath].filter((p): p is string => !!p && p.startsWith(`works/${workId}/`));
-  if (paths.length) await supabaseAdmin().storage.from(IMAGE_BUCKET).remove(paths).catch(() => undefined);
+  if (paths.length) await fileStore().remove(paths).catch(() => undefined);
 }
 
 export async function worksByIds(ids: string[]) {

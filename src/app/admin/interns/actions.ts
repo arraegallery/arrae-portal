@@ -26,6 +26,7 @@ import { newId } from "@/lib/schedule";
 import { putOnSchedule } from "@/lib/schedule-roster";
 import { supabaseAdmin } from "@/lib/supabase/server";
 import { requireOwner, requireTeam } from "@/lib/team";
+import { fileStore } from "@/lib/object-store";
 
 const MAX_FILE = 50 * 1024 * 1024;
 const isDate = (v: string | null | undefined) => !!v && /^\d{4}-\d{2}-\d{2}$/.test(v);
@@ -154,7 +155,7 @@ export async function deleteInternship(id: string) {
     const files = await db.select({ p: s.internFiles.storagePath }).from(s.internFiles).where(eq(s.internFiles.internshipId, id));
     await db.delete(s.internships).where(eq(s.internships.id, id));
     const paths = files.map((f) => f.p).filter((p): p is string => !!p);
-    if (paths.length) await supabaseAdmin().storage.from(IMAGE_BUCKET).remove(paths).catch(() => undefined);
+    if (paths.length) await fileStore().remove(paths).catch(() => undefined);
     refresh();
   });
 }
@@ -206,7 +207,7 @@ async function slot(folder: string, fileName: string, size: number) {
   if (size > MAX_FILE) throw new Error("That file is over 50 MB. Please upload a smaller copy or paste a link instead.");
   const safe = fileName.normalize("NFKD").replace(/[^\w.\- ]+/g, "").trim().replace(/\s+/g, "-").slice(-80) || "file";
   const p = `${folder}/${crypto.randomUUID().replace(/-/g, "").slice(0, 12)}-${safe}`;
-  const { data, error } = await supabaseAdmin().storage.from(IMAGE_BUCKET).createSignedUploadUrl(p);
+  const { data, error } = await fileStore().createSignedUploadUrl(p);
   if (error) throw new Error(`Couldn't prepare the upload: ${error.message}`);
   return { path: data.path, token: data.token };
 }
@@ -223,7 +224,7 @@ export async function saveSignedContract(id: string, storagePath: string | null)
     const { internship } = await internAs(id, ["owner"]);
     if (storagePath && !storagePath.startsWith(`interns/${id}/contract/`)) throw new Error("That upload doesn't belong to this intern");
     if (internship.fiuSignedPath && internship.fiuSignedPath !== storagePath)
-      await supabaseAdmin().storage.from(IMAGE_BUCKET).remove([internship.fiuSignedPath]).catch(() => undefined);
+      await fileStore().remove([internship.fiuSignedPath]).catch(() => undefined);
     await db.update(s.internships).set({ fiuSignedPath: storagePath, fiuSignedAt: storagePath ? new Date() : null }).where(eq(s.internships.id, id));
     refresh(id);
   });
@@ -461,7 +462,7 @@ export async function deleteCard(cardId: string) {
     const files = await db.select({ p: s.internFiles.storagePath }).from(s.internFiles).where(eq(s.internFiles.cardId, cardId));
     await db.delete(s.internCards).where(eq(s.internCards.id, cardId));
     const paths = files.map((f) => f.p).filter((p): p is string => !!p);
-    if (paths.length) await supabaseAdmin().storage.from(IMAGE_BUCKET).remove(paths).catch(() => undefined);
+    if (paths.length) await fileStore().remove(paths).catch(() => undefined);
     refresh(card.internshipId);
   });
 }
@@ -527,7 +528,7 @@ export async function deleteCardFile(fileId: string) {
     const { role, email } = await internAs(f.internshipId, ["owner", "manager", "intern"]);
     if (role === "intern" && f.uploadedBy !== email) throw new Error("You can only delete your own uploads");
     await db.delete(s.internFiles).where(eq(s.internFiles.id, fileId));
-    if (f.storagePath) await supabaseAdmin().storage.from(IMAGE_BUCKET).remove([f.storagePath]).catch(() => undefined);
+    if (f.storagePath) await fileStore().remove([f.storagePath]).catch(() => undefined);
     refresh(f.internshipId);
   });
 }

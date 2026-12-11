@@ -2,12 +2,12 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
-import { createClient } from "@supabase/supabase-js";
 import { BIO_MAX, BIO_MIN, CATEGORIES, MAX_WORKS, PRICE_MAX, PRICE_MIN } from "@/lib/application-fields";
 import { shrink, uploadPhotos } from "@/lib/photo-upload";
 import { parseAmount } from "@/lib/amount";
 import { Prose } from "@/components/Prose";
 import { prepareApplicationUploads, saveApplicationDraft, submitApplication } from "../actions";
+import { uploadToSlot } from "@/lib/upload-slot";
 
 type Show = { id: string; name: string; description: string | null; deadline: string | null };
 type WorkDraft = { title: string; year: string; height: string; width: string; depth: string; unit: string; category: string; medium: string; description: string; price: string; processVideo: string; files: File[] };
@@ -97,16 +97,14 @@ export function ApplicationForm({ shows, prefill, draft, invitedShowId }: { show
         setProgress("Preparing your uploads…");
         const cvExt = cv ? (cv.name.split(".").pop() ?? "pdf") : null;
         const prep = await prepareApplicationUploads({ photosPerWork: works.map((w) => w.files.length), artistPhoto: true, cvExt });
-        const supabase = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!);
-        const bucket = supabase.storage.from("artworks");
         setProgress("Uploading your photo…");
         const me = await shrink(photo!, 2000);
-        const a = await bucket.uploadToSignedUrl(prep.photo!.path, prep.photo!.token, me.blob, { contentType: "image/jpeg" });
+        const a = await uploadToSlot(prep.photo!.path, prep.photo!.token, me.blob, "image/jpeg");
         if (a.error) throw new Error(`Your photo didn't upload: ${a.error.message}`);
         let cvPath: string | null = null;
         if (cv && prep.cv) {
           setProgress("Uploading your CV…");
-          const c = await bucket.uploadToSignedUrl(prep.cv.path, prep.cv.token, cv, { contentType: cv.type || "application/pdf" });
+          const c = await uploadToSlot(prep.cv.path, prep.cv.token, cv, cv.type || "application/pdf");
           if (c.error) throw new Error(`Your CV didn't upload: ${c.error.message}`);
           cvPath = prep.cv.path;
         }
