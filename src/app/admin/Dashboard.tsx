@@ -48,7 +48,21 @@ function useLocal<T extends string>(key: string, initial: T) {
   return [v, set] as const;
 }
 
-export function Dashboard({ layout: initial, data, modules, top }: { layout: (string | null)[]; data: DashboardData; modules: Mod[]; /** Shown above the cards: the shows and what needs you. */ top?: React.ReactNode }) {
+export function Dashboard({
+  layout: initial,
+  data,
+  modules,
+  top,
+  hello = "Welcome back",
+}: {
+  layout: (string | null)[];
+  data: DashboardData;
+  modules: Mod[];
+  /** Shown above the cards: the shows and what needs you. */
+  top?: React.ReactNode;
+  /** The greeting, worked out on the server in gallery time ("Good morning"). */
+  hello?: string;
+}) {
   const [layout, setLayout] = useState(initial);
   const [editing, setEditing] = useState(false);
   const [, start] = useTransition();
@@ -63,30 +77,31 @@ export function Dashboard({ layout: initial, data, modules, top }: { layout: (st
 
   return (
     <main className="mx-auto max-w-[1400px] px-4 pb-24">
-      <section className="flex flex-wrap items-end justify-between gap-4 py-6">
+      <section className="flex flex-wrap items-end justify-between gap-4 pb-8 pt-10">
         <div>
-          <p className="text-xs uppercase tracking-[0.2em] text-muted">{today}</p>
-          <h1 className="font-display text-4xl">Home</h1>
+          <h1 className="font-display text-4xl leading-tight sm:text-5xl">{hello} 👋</h1>
+          <p className="font-display text-2xl leading-tight text-muted sm:text-3xl">Here&rsquo;s ARRAE today, {today}.</p>
         </div>
         <div className="flex items-center gap-2 text-sm">
           {editing && lastRowEmpty && (
-            <button onClick={() => save(layout.slice(0, -3))} className="rounded-md bg-white px-3 py-1.5 ring-1 ring-line hover:bg-paper">
+            <button onClick={() => save(layout.slice(0, -3))} className="rounded-full bg-white px-4 py-2 shadow-sm ring-1 ring-black/5 hover:bg-paper">
               Remove empty row
             </button>
           )}
           {editing && layout.length < 15 && (
-            <button onClick={addRow} className="rounded-md bg-white px-3 py-1.5 ring-1 ring-line hover:bg-paper">
+            <button onClick={addRow} className="rounded-full bg-white px-4 py-2 shadow-sm ring-1 ring-black/5 hover:bg-paper">
               + Add a row
             </button>
           )}
-          <button onClick={() => setEditing(!editing)} className={`rounded-md px-3 py-1.5 ring-1 ${editing ? "bg-ink text-white ring-ink" : "bg-white ring-line hover:bg-paper"}`}>
+          <button onClick={() => setEditing(!editing)} className={`rounded-full px-4 py-2 shadow-sm ring-1 ${editing ? "bg-ink text-white ring-ink" : "bg-white ring-black/5 hover:bg-paper"}`}>
             {editing ? "Done" : "Customize"}
           </button>
         </div>
       </section>
       {top}
 
-      <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
+      <h2 className="mb-3 px-1 text-sm font-medium text-ink/70">Your cards</h2>
+      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
         {layout.map((id, i) => {
           const mod = modules.find((m) => m.id === id);
           return (
@@ -123,7 +138,7 @@ function Card({ mod, editing, modules, onPick, children }: { mod?: Mod; editing:
   );
   if (!mod)
     return (
-      <section className="flex h-[420px] flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed border-line text-sm text-muted">
+      <section className="flex h-[420px] flex-col items-center justify-center gap-2 rounded-[1.75rem] border-2 border-dashed border-ink/10 text-sm text-muted">
         {editing ? (
           <>
             <span>Put a card here</span>
@@ -135,18 +150,18 @@ function Card({ mod, editing, modules, onPick, children }: { mod?: Mod; editing:
       </section>
     );
   return (
-    <section className="flex h-[420px] flex-col overflow-hidden rounded-xl bg-white shadow-sm ring-1 ring-line">
-      <header className="flex items-center gap-2 border-b border-line px-4 py-2.5">
+    <section className="glass flex h-[420px] flex-col overflow-hidden rounded-[1.75rem]">
+      <header className="flex items-center gap-2 px-5 pb-2 pt-4">
         {mod.href ? (
-          <Link href={mod.href} className="font-display text-xl hover:underline">
+          <Link href={mod.href} className="font-display text-2xl hover:text-ink/70">
             {mod.label}
           </Link>
         ) : (
-          <h2 className="font-display text-xl">{mod.label}</h2>
+          <h2 className="font-display text-2xl">{mod.label}</h2>
         )}
-        <span className="ml-auto">{editing ? picker : mod.href ? <Link href={mod.href} className="text-xs text-muted hover:text-ink">Open →</Link> : null}</span>
+        <span className="ml-auto">{editing ? picker : mod.href ? <Link href={mod.href} aria-label={`Open ${mod.label}`} className="grid h-8 w-8 place-items-center rounded-full bg-white text-sm ring-1 ring-black/5 transition hover:rotate-[-45deg]">→</Link> : null}</span>
       </header>
-      <div className="min-h-0 flex-1 overflow-y-auto">{children}</div>
+      <div className="min-h-0 flex-1 overflow-y-auto px-1 pb-2">{children}</div>
     </section>
   );
 }
@@ -158,11 +173,11 @@ function Empty({ children }: { children: React.ReactNode }) {
 function MessagesModule({ inbox }: { inbox: DashboardData["inbox"] }) {
   if (!inbox.length) return <Empty>No messages yet.</Empty>;
   return (
-    <ul className="divide-y divide-line">
+    <ul className="space-y-0.5 px-1">
       {inbox.map((c) => (
         <li key={c.artistId}>
-          <Link href={c.href} className="flex gap-3 px-4 py-2.5 hover:bg-paper">
-            <span className="mt-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-full bg-paper text-xs font-medium ring-1 ring-line">
+          <Link href={c.href} className="flex gap-3 px-4 py-2.5 hover:bg-white/80 rounded-2xl">
+            <span className="mt-0.5 grid h-9 w-9 shrink-0 place-items-center rounded-full bg-mist text-xs font-medium">
               {c.name
                 .split(/\s+/)
                 .slice(0, 2)
@@ -173,7 +188,7 @@ function MessagesModule({ inbox }: { inbox: DashboardData["inbox"] }) {
             <span className="min-w-0 flex-1">
               <span className="flex items-baseline gap-2">
                 <span className={`truncate text-sm ${c.unread ? "font-semibold" : ""}`}>{c.name}</span>
-                {c.unread > 0 && <span className="rounded-full bg-red-600 px-1.5 text-[10px] font-medium text-white">{c.unread}</span>}
+                {c.unread > 0 && <span className="rounded-full bg-lime px-1.5 text-[10px] font-semibold text-ink">{c.unread}</span>}
                 <span className="ml-auto shrink-0 text-xs text-muted">{ago(c.last.at)}</span>
               </span>
               <span className="block truncate text-xs text-muted">
@@ -210,9 +225,9 @@ function CalendarModule({ items, today, storeKey, empty }: { items: DashItem[]; 
   }, [items, today]);
 
   const toggle = (
-    <div className="flex rounded-md bg-paper p-0.5 text-xs ring-1 ring-line">
+    <div className="flex rounded-full bg-ink/5 p-0.5 text-xs">
       {(["month", "list"] as const).map((v) => (
-        <button key={v} onClick={() => setView(v)} className={`rounded px-2 py-0.5 ${view === v ? "bg-white shadow-sm ring-1 ring-line" : "text-muted"}`}>
+        <button key={v} onClick={() => setView(v)} className={`rounded-full px-2.5 py-0.5 ${view === v ? "bg-white shadow-sm" : "text-muted"}`}>
           {v === "month" ? "Month" : "List"}
         </button>
       ))}
@@ -222,7 +237,7 @@ function CalendarModule({ items, today, storeKey, empty }: { items: DashItem[]; 
   if (view === "list")
     return (
       <div>
-        <div className="sticky top-0 flex items-center justify-between bg-white px-4 py-2">
+        <div className="sticky top-0 flex items-center justify-between px-4 py-2">
           <span className="text-xs text-muted">Next 30 days</span>
           {toggle}
         </div>
@@ -272,7 +287,7 @@ function CalendarModule({ items, today, storeKey, empty }: { items: DashItem[]; 
             <button
               key={d}
               onClick={() => setDay(d)}
-              className={`flex h-9 flex-col items-center justify-start rounded pt-0.5 text-xs ${d === day ? "bg-ink text-white" : d === today ? "bg-red-50 text-red-800" : "hover:bg-paper"} ${out ? "opacity-40" : ""}`}
+              className={`flex h-9 flex-col items-center justify-start rounded-full pt-0.5 text-xs ${d === day ? "bg-ink text-white" : d === today ? "bg-lime text-ink" : "hover:bg-white"} ${out ? "opacity-40" : ""}`}
             >
               {Number(d.slice(8))}
               <span className="mt-0.5 flex gap-0.5">
@@ -312,7 +327,7 @@ function Rows({ list }: { list: DashItem[] }) {
         return (
           <li key={i}>
             {it.href ? (
-              <Link href={it.href} className="-mx-1 flex gap-2 rounded px-1 hover:bg-paper">
+              <Link href={it.href} className="-mx-1 flex gap-2 rounded-xl px-1 hover:bg-white/80">
                 {inner}
               </Link>
             ) : (
@@ -328,7 +343,7 @@ function Rows({ list }: { list: DashItem[] }) {
 function ActivityModule({ rows }: { rows: DashboardData["activity"] }) {
   if (!rows.length) return <Empty>No activity yet.</Empty>;
   return (
-    <ul className="divide-y divide-line">
+    <ul className="space-y-0.5 px-1">
       {rows.map((r) => {
         const inner = (
           <>
@@ -345,7 +360,7 @@ function ActivityModule({ rows }: { rows: DashboardData["activity"] }) {
         return (
           <li key={r.id}>
             {r.href ? (
-              <Link href={r.href} className="block px-4 py-2 hover:bg-paper">
+              <Link href={r.href} className="block px-4 py-2 hover:bg-white/80 rounded-2xl">
                 {inner}
               </Link>
             ) : (
@@ -361,10 +376,10 @@ function ActivityModule({ rows }: { rows: DashboardData["activity"] }) {
 function SubmissionsModule({ rows }: { rows: DashboardData["submissions"] }) {
   if (!rows.length) return <Empty>No submissions yet.</Empty>;
   return (
-    <ul className="divide-y divide-line">
+    <ul className="space-y-0.5 px-1">
       {rows.map((r) => (
         <li key={r.id}>
-          <Link href={r.href} className="flex gap-2 px-4 py-2 hover:bg-paper">
+          <Link href={r.href} className="flex gap-2 px-4 py-2 hover:bg-white/80 rounded-2xl">
             {r.unseen && <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-red-600" title="New since you last looked" />}
             <span className="min-w-0">
               <span className="block text-sm">
@@ -382,12 +397,12 @@ function SubmissionsModule({ rows }: { rows: DashboardData["submissions"] }) {
 function DatesModule({ rows, today }: { rows: DashItem[]; today: string }) {
   if (!rows.length) return <Empty>No upcoming show dates. Add them in Show settings.</Empty>;
   return (
-    <ul className="divide-y divide-line">
+    <ul className="space-y-0.5 px-1">
       {rows.map((r, i) => {
         const days = Math.round((toDate(r.date).getTime() - toDate(today).getTime()) / 86400000);
         return (
           <li key={i}>
-            <Link href={r.href ?? "/admin/shows"} className="flex items-center gap-3 px-4 py-2 hover:bg-paper">
+            <Link href={r.href ?? "/admin/shows"} className="flex items-center gap-3 px-4 py-2 hover:bg-white/80 rounded-2xl">
               <span className={`h-2 w-2 shrink-0 rounded-full ${r.dot}`} />
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-sm">{r.title}</span>

@@ -153,7 +153,6 @@ export function GalleryCalendar({ today, owner, feedUrl, shows, windows, events 
     <main className="mx-auto max-w-6xl px-4 pb-24">
       <section className="flex flex-wrap items-end justify-between gap-4 py-6">
         <div>
-          <p className="text-xs uppercase tracking-[0.2em] text-muted">Private to ARRAE</p>
           <h1 className="font-display text-4xl">Gallery calendar</h1>
           <p className="mt-1 text-sm text-muted">Shows, deadlines, drop-off and pick-up windows, and your own events. Click a day to see it hour by hour.</p>
         </div>

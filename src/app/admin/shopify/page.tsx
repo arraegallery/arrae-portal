@@ -37,7 +37,6 @@ export default async function ShopifyPage({ searchParams }: { searchParams: Prom
   return (
     <main className="mx-auto max-w-6xl px-4 pb-24">
       <section className="py-6">
-        <p className="text-xs uppercase tracking-[0.2em] text-muted">Private to ARRAE</p>
         <h1 className="font-display text-4xl">Shopify</h1>
         <p className="mt-1 max-w-3xl text-sm text-muted">
           Compares the portal with the live store. Accepted artists need a collection; their selected works become products in that collection. Nothing changes on Shopify until you press a

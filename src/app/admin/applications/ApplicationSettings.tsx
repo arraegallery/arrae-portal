@@ -66,7 +66,6 @@ export function ApplicationSettings({
   return (
     <main className="mx-auto max-w-5xl space-y-8 px-4 pb-24">
       <section className="pt-6">
-        <p className="text-xs uppercase tracking-[0.2em] text-muted">Private to ARRAE</p>
         <h1 className="font-display text-4xl">Applications</h1>
       </section>
       <section className="rounded-lg bg-white p-4 ring-1 ring-line">

@@ -38,7 +38,6 @@ export function TeamManager({ owners, members, configured }: { owners: string[];
   return (
     <main className="mx-auto max-w-4xl px-4 pb-24">
       <section className="py-6">
-        <p className="text-xs uppercase tracking-[0.2em] text-muted">Private to ARRAE</p>
         <h1 className="font-display text-4xl">Team</h1>
         <p className="mt-1 max-w-2xl text-sm text-muted">Your team: interns and Gallery Assistants. Everyone you add here gets portal access and is on the Team schedule. Removing someone works immediately, even if they are signed in, and their upcoming shifts become open shifts.</p>
       </section>

@@ -7,7 +7,10 @@ import { useEffect, useRef, useState } from "react";
 export type NavItem = { href: string; label: string; hint?: string; badge?: number; divider?: boolean };
 
 const Badge = ({ n, tone = "ink" }: { n: number; tone?: "ink" | "red" }) =>
-  n > 0 ? <span className={`ml-1 rounded-full px-1.5 py-0.5 text-[10px] font-medium text-white ${tone === "red" ? "bg-red-600" : "bg-ink"}`}>{n}</span> : null;
+  n > 0 ? <span className={`ml-1.5 rounded-full px-1.5 py-0.5 text-[10px] font-semibold ${tone === "red" ? "bg-red-500 text-white" : "bg-lime text-ink"}`}>{n}</span> : null;
+
+const pill = (active: boolean) =>
+  `inline-flex items-center rounded-full px-3.5 py-1.5 transition ${active ? "bg-white text-ink shadow-sm" : "text-ink/70 hover:bg-white/70 hover:text-ink"}`;
 
 /** One dropdown in the admin bar. Closes on a pick, an outside click, Escape, or navigation. */
 export function NavMenu({ label, items, badge = 0, tone }: { label: string; items: NavItem[]; badge?: number; tone?: "ink" | "red" }) {
@@ -29,16 +32,16 @@ export function NavMenu({ label, items, badge = 0, tone }: { label: string; item
   }, [open]);
   return (
     <div ref={ref} className="relative">
-      <button onClick={() => setOpen((v) => !v)} aria-expanded={open} className={`rounded-md px-2 py-1 hover:bg-white ${active ? "bg-white ring-1 ring-line" : ""}`}>
+      <button onClick={() => setOpen((v) => !v)} aria-expanded={open} className={pill(active || open)}>
         {label}
-        <Badge n={badge} tone={tone} /> <span className="text-[10px] text-muted">▾</span>
+        <Badge n={badge} tone={tone} /> <span className="ml-1 text-[9px] text-muted">▾</span>
       </button>
       {open && (
-        <div className="absolute left-0 z-40 mt-1 max-h-[70vh] w-72 overflow-y-auto rounded-md border border-line bg-white p-1 shadow-lg">
+        <div className="absolute left-0 z-40 mt-2 max-h-[70vh] w-72 overflow-y-auto rounded-2xl bg-white/95 p-1.5 shadow-lg ring-1 ring-black/5 backdrop-blur">
           {items.map((i) => (
             <div key={i.href + i.label}>
               {i.divider && <div className="my-1 border-t border-line" />}
-              <Link href={i.href} onClick={() => setOpen(false)} className={`flex items-baseline gap-2 rounded px-2 py-1.5 hover:bg-paper ${pathname === i.href ? "bg-paper" : ""}`}>
+              <Link href={i.href} onClick={() => setOpen(false)} className={`flex items-baseline gap-2 rounded-xl px-3 py-2 hover:bg-paper ${pathname === i.href ? "bg-paper" : ""}`}>
                 <span>{i.label}</span>
                 {i.hint && <span className="text-xs text-muted">{i.hint}</span>}
                 {!!i.badge && <span className="ml-auto"><Badge n={i.badge} tone={tone} /></span>}
@@ -54,9 +57,10 @@ export function NavMenu({ label, items, badge = 0, tone }: { label: string; item
 /** A plain top-level link styled like the menus. */
 export function NavTop({ href, children, badge = 0, tone }: { href: string; children: React.ReactNode; badge?: number; tone?: "ink" | "red" }) {
   const pathname = usePathname();
-  const active = pathname === href || pathname.startsWith(`${href}/`);
+  // Home (/admin) is the parent of every page, so it only counts as open on itself.
+  const active = pathname === href || (href !== "/admin" && pathname.startsWith(`${href}/`));
   return (
-    <Link href={href} className={`rounded-md px-2 py-1 hover:bg-white ${active ? "bg-white ring-1 ring-line" : ""}`}>
+    <Link href={href} className={pill(active)}>
       {children}
       <Badge n={badge} tone={tone} />
     </Link>

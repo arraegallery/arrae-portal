@@ -52,7 +52,6 @@ export function ShowsList({ shows, now }: { shows: Row[]; /** Cards for the show
     <main className="mx-auto max-w-6xl px-4 pb-24">
       <section className="flex flex-wrap items-end justify-between gap-4 py-6">
         <div>
-          <p className="text-xs uppercase tracking-[0.2em] text-muted">Private to ARRAE</p>
           <h1 className="font-display text-4xl">Shows</h1>
           <p className="mt-1 max-w-2xl text-sm text-muted">Each show has one page with six steps, from the open call to pick-up. Open a show to land on the step it&rsquo;s on now.</p>
         </div>

@@ -52,7 +52,22 @@ type Change = Profile["changes"][number];
 const ASK_NOTE = "Thank you for applying! Could you send us better photos of this work? Straight on, in good natural light, filling the frame, with no glare or background. A detail shot is welcome too.";
 type ShowOption = Profile["shows"][number];
 
-export function ArtistProfile({ profile, owner, agreement, documents, bioWriter = false }: { profile: Profile; owner: boolean; agreement: AgreementSummary; documents: DocRow[] | null; bioWriter?: boolean }) {
+export function ArtistProfile({
+  profile,
+  owner,
+  agreement,
+  documents,
+  bioWriter = false,
+  photo = null,
+}: {
+  profile: Profile;
+  owner: boolean;
+  agreement: AgreementSummary;
+  documents: DocRow[] | null;
+  bioWriter?: boolean;
+  /** The headshot link, when the portal has one. */
+  photo?: string | null;
+}) {
   const a = profile.artist;
   const initial = {
     name: a.name,
@@ -108,37 +123,69 @@ export function ArtistProfile({ profile, owner, agreement, documents, bioWriter 
     : "w-full cursor-default resize-none rounded-md bg-paper px-3 py-2 text-sm ring-1 ring-line/60 outline-none";
   return (
     <main className="mx-auto max-w-6xl px-4 pb-32">
-      <section className="py-6">
-        <Link href="/admin/artists" className="text-sm text-muted hover:underline">
-          ← All artists
-        </Link>
-        <div className="mt-2 flex flex-wrap items-center gap-3">
-          <h1 className="font-display text-4xl">{saved.name}</h1>
-          {!owner && <span className="rounded-full bg-white px-2 py-0.5 text-xs text-muted ring-1 ring-line">View only</span>}
-          {profile.onWaitlist && <span className={`rounded-full px-2 py-0.5 text-xs ring-1 ${STATUS_TONE.Waitlist}`}>On waitlist</span>}
+      <section className="glass mt-6 rounded-[2rem] p-6">
+        <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
+          <Link href="/admin/artists" className="text-muted hover:text-ink">
+            ← All artists
+          </Link>
           <Link
             href={`/admin/artists/${encodeURIComponent(a.id)}/sheet`}
-            className="ml-auto rounded-md bg-white px-3 py-1.5 text-sm ring-1 ring-line hover:ring-ink"
+            className="rounded-full bg-white px-4 py-2 shadow-sm ring-1 ring-black/5 hover:bg-paper"
             title="A one-page profile with headshot, bio and works, to print or save as PDF"
           >
             Print profile
           </Link>
         </div>
-        <div className="mt-2 flex flex-wrap gap-2 text-xs">
-          {profile.applications.map((ap) => (
-            <Link
-              key={ap.id}
-              href={owner && ap.showId ? `/admin/review/${ap.showId}` : "#"}
-              className={`rounded-full px-2.5 py-1 ring-1 ${STATUS_TONE[ap.status] ?? STATUS_TONE.New}`}
-              title={`Applied ${ap.submittedOn ?? ""}`}
-            >
-              {ap.show}: {ap.status}
-            </Link>
-          ))}
+        <div className="mt-4 flex flex-wrap items-center gap-6">
+          {photo ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={photo} alt="" className="h-24 w-24 shrink-0 rounded-full object-cover ring-4 ring-white" />
+          ) : (
+            <span className="grid h-24 w-24 shrink-0 place-items-center rounded-full bg-mist font-display text-3xl ring-4 ring-white">
+              {saved.name
+                .split(/\s+/)
+                .slice(0, 2)
+                .map((w) => w[0])
+                .join("")
+                .toUpperCase()}
+            </span>
+          )}
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <h1 className="font-display text-4xl sm:text-5xl">{saved.name}</h1>
+              {!owner && <span className="rounded-full bg-white px-2.5 py-0.5 text-xs text-muted ring-1 ring-black/5">View only</span>}
+              {profile.onWaitlist && <span className={`rounded-full px-2.5 py-0.5 text-xs ring-1 ${STATUS_TONE.Waitlist}`}>On waitlist</span>}
+            </div>
+            <p className="mt-1 truncate text-sm text-muted">{[saved.email, saved.website, saved.social].filter(Boolean).join(" · ")}</p>
+            <div className="mt-3 flex flex-wrap gap-2 text-xs">
+              {profile.applications.map((ap) => (
+                <Link
+                  key={ap.id}
+                  href={owner && ap.showId ? `/admin/review/${ap.showId}` : "#"}
+                  className={`rounded-full px-2.5 py-1 ring-1 ${STATUS_TONE[ap.status] ?? STATUS_TONE.New}`}
+                  title={`Applied ${ap.submittedOn ?? ""}`}
+                >
+                  {ap.show}: {ap.status}
+                </Link>
+              ))}
+            </div>
+          </div>
+          <dl className="grid grid-cols-3 gap-x-8">
+            {[
+              ["Works", profile.works.length],
+              ["Shows", inShows.length],
+              ["Messages", profile.messages.length],
+            ].map(([label, n]) => (
+              <div key={label}>
+                <dt className="text-xs text-muted">{label}</dt>
+                <dd className="kpi mt-1 text-4xl">{n}</dd>
+              </div>
+            ))}
+          </dl>
         </div>
       </section>
 
-      <nav aria-label="Jump to" className="sticky top-[57px] z-20 -mx-4 mb-6 flex gap-1 overflow-x-auto border-b border-line bg-paper/95 px-4 py-2 text-sm backdrop-blur">
+      <nav aria-label="Jump to" className="sticky top-2 z-20 my-6 lg:top-[84px] flex w-fit max-w-full gap-1 overflow-x-auto rounded-full bg-white/70 p-1 text-sm shadow-sm ring-1 ring-black/5 backdrop-blur">
         {[
           ["#works", "Works"],
           ["#shows", "Shows"],
@@ -148,14 +195,14 @@ export function ArtistProfile({ profile, owner, agreement, documents, bioWriter 
           ["#notes", "Notes"],
           ["#history", "Change log"],
         ].map(([href, label]) => (
-          <a key={href} href={href} className="shrink-0 rounded-full px-3 py-1 text-muted ring-1 ring-line hover:bg-white hover:text-ink">
+          <a key={href} href={href} className="shrink-0 rounded-full px-4 py-1.5 text-ink/70 transition hover:bg-white hover:text-ink hover:shadow-sm">
             {label}
           </a>
         ))}
       </nav>
-      <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-        <section className="space-y-4">
-          <h2 id="details" className="scroll-mt-24 text-xs uppercase tracking-wider text-muted">Details</h2>
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+        <section className="glass space-y-4 self-start rounded-[2rem] p-6">
+          <h2 id="details" className="scroll-mt-32 text-sm font-medium text-ink/70">Details</h2>
           <div className="grid gap-3 sm:grid-cols-2">
             {FIELDS.map(([k, label]) => (
               <label key={k} className="text-sm">
@@ -201,7 +248,7 @@ export function ArtistProfile({ profile, owner, agreement, documents, bioWriter 
           </label>
 
           <div>
-            <h2 id="shows" className="scroll-mt-24 text-xs uppercase tracking-wider text-muted">Shows</h2>
+            <h2 id="shows" className="scroll-mt-32 text-sm font-medium text-ink/70">Shows</h2>
             {profile.showHistory.length === 0 ? (
               <p className="mt-2 text-sm text-muted">Not in any show yet.</p>
             ) : (
@@ -235,7 +282,7 @@ export function ArtistProfile({ profile, owner, agreement, documents, bioWriter 
           </div>
 
           <div>
-            <h2 id="onboarding" className="scroll-mt-24 text-xs uppercase tracking-wider text-muted">Onboarding</h2>
+            <h2 id="onboarding" className="scroll-mt-32 text-sm font-medium text-ink/70">Onboarding</h2>
             <div className="mt-2 flex flex-wrap gap-2">
               {ARTIST_ONBOARDING.map(([k, label]) => (
                 <Chip key={k} done={!!onboarding[k]} label={label} disabled={!owner} onClick={() => toggleOnboarding(k, null)} />
@@ -272,21 +319,21 @@ export function ArtistProfile({ profile, owner, agreement, documents, bioWriter 
           <ChangeLog changes={profile.changes} works={profile.works} />
         </section>
 
-        <section>
-          <h2 id="works" className="scroll-mt-24 text-xs uppercase tracking-wider text-muted">Works ({profile.works.length})</h2>
+        <section className="glass self-start rounded-[2rem] p-6">
+          <h2 id="works" className="scroll-mt-32 text-sm font-medium text-ink/70">Works ({profile.works.length})</h2>
           <ul className="mt-3 space-y-3">
             {profile.works.map((w) => (
               <WorkRow key={w.id} work={w} shows={profile.shows} owner={owner} artistName={saved.name} changes={profile.changes.filter((c) => c.workId === w.id)} />
             ))}
           </ul>
           <section id="messages" className="mt-8 scroll-mt-20">
-            <h2 id="messages" className="scroll-mt-24 text-xs uppercase tracking-wider text-muted">Messages with {saved.name.split(/\s+/)[0]}</h2>
+            <h2 id="messages" className="scroll-mt-32 text-sm font-medium text-ink/70">Messages with {saved.name.split(/\s+/)[0]}</h2>
             <p className="mb-2 mt-1 text-xs text-muted">The artist sees this conversation in their studio and gets an email when you write.</p>
             <Thread initial={profile.messages} me="arrae" otherName={saved.name.split(/\s+/)[0]} send={(body) => sendMessageToArtist(a.id, body)} placeholder={`Write to ${saved.name}…`} />
           </section>
           {owner && documents && (
             <section id="documents" className="mt-8 scroll-mt-20">
-              <h2 id="documents" className="scroll-mt-24 text-xs uppercase tracking-wider text-muted">Documents</h2>
+              <h2 id="documents" className="scroll-mt-32 text-sm font-medium text-ink/70">Documents</h2>
               <p className="mb-2 mt-1 text-xs text-muted">Invoices, payment statements, W-9s and certificates. Signed agreements appear here on their own.</p>
               <DocumentCenter
                 mode="arrae"
@@ -353,7 +400,7 @@ function ChangeLog({ changes, works }: { changes: Change[]; works: Work[] }) {
   const prices = changes.filter((c) => c.field === "priceUsd");
   return (
     <div>
-      <h2 id="history" className="scroll-mt-24 text-xs uppercase tracking-wider text-muted">Change log</h2>
+      <h2 id="history" className="scroll-mt-32 text-sm font-medium text-ink/70">Change log</h2>
       {changes.length === 0 ? (
         <p className="mt-2 text-sm text-muted">No edits to these works yet. Price, title and size changes will be listed here.</p>
       ) : (
@@ -788,7 +835,7 @@ function ArtistNotes({ artistId, notes: initial, works }: { artistId: string; no
   const own = notes.filter((n) => n.kind === "note");
   return (
     <section className="mt-8">
-      <h2 id="notes" className="scroll-mt-24 text-xs uppercase tracking-wider text-muted">Curator notes</h2>
+      <h2 id="notes" className="scroll-mt-32 text-sm font-medium text-ink/70">Curator notes</h2>
       <textarea
         value={draft}
         onChange={(e) => setDraft(e.target.value)}

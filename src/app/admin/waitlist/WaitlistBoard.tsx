@@ -19,7 +19,6 @@ export function WaitlistBoard({ rows }: { rows: Row[] }) {
     <main className="mx-auto max-w-6xl px-4 pb-24">
       <section className="flex flex-wrap items-end justify-between gap-4 py-6">
         <div>
-          <p className="text-xs uppercase tracking-[0.2em] text-muted">Private to ARRAE</p>
           <h1 className="font-display text-4xl">Waitlist</h1>
           <p className="mt-1 max-w-xl text-sm text-muted">
             Ranked in the order you'd invite them when a spot opens. Artists only see “On our waitlist for a future opening”, never their rank or your notes.

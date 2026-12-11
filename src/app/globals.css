@@ -5,6 +5,10 @@
   --color-ink: #1f1d1a;
   --color-muted: #6f6a62;
   --color-line: #e6e1d8;
+  /* Accent for the team portal: a soft lime used sparingly for "now" and what needs you. */
+  --color-lime: #d9f26a;
+  --color-lime-deep: #a9c62c;
+  --color-mist: #e8ece8;
   --font-display: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
   --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 }
@@ -13,6 +17,107 @@ html,
 body {
   background: var(--color-paper);
   color: var(--color-ink);
+}
+
+/*
+ * The team portal (/admin) look: clean and airy, frosted cards floating on a soft wash.
+ * Everything is scoped to .admin-shell so the artist studio, the apply pages and the
+ * printed profile sheet keep their own look.
+ */
+.admin-shell {
+  --color-paper: #f4f5f2;
+  --color-ink: #17181a;
+  --color-muted: #7a7e80;
+  --color-line: #e4e6e2;
+  --font-display: var(--font-inter-tight), "Inter Tight", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: var(--font-inter), "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --radius-md: 0.75rem;
+  --radius-lg: 1rem;
+  --radius-xl: 1.5rem;
+  --radius-2xl: 1.75rem;
+  --shadow-sm: 0 1px 2px rgb(23 24 26 / 0.03), 0 4px 16px -6px rgb(23 24 26 / 0.06);
+  --shadow-md: 0 2px 6px rgb(23 24 26 / 0.04), 0 12px 32px -12px rgb(23 24 26 / 0.12);
+  --shadow-lg: 0 4px 10px rgb(23 24 26 / 0.05), 0 24px 48px -16px rgb(23 24 26 / 0.18);
+  font-family: var(--font-sans);
+  color: var(--color-ink);
+  background:
+    radial-gradient(1200px 600px at 10% -10%, #e3ebe5 0%, transparent 60%),
+    radial-gradient(900px 500px at 95% 0%, #eef0e2 0%, transparent 55%),
+    radial-gradient(1000px 700px at 50% 110%, #e6e9ee 0%, transparent 60%),
+    var(--color-paper);
+  background-attachment: fixed;
+}
+
+/* Headings: light, airy and a little tight. */
+.admin-shell .font-display {
+  font-weight: 300;
+  letter-spacing: -0.025em;
+}
+
+/* The printed one-page profile keeps its serif and plain corners. */
+.admin-shell .sheet {
+  --font-display: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+  --radius-md: 0.375rem;
+  --radius-lg: 0.5rem;
+  --radius-xl: 0.75rem;
+}
+.admin-shell .sheet .font-display {
+  font-weight: 400;
+  letter-spacing: normal;
+}
+
+/*
+ * Rolling the look across every team page without touching each one:
+ * page titles get bigger, small-caps labels become quiet sentence-case labels,
+ * buttons and fields become pills, and white panels become frosted cards.
+ */
+.admin-shell h1.font-display.text-4xl {
+  font-size: 3rem;
+  line-height: 1.1;
+}
+.admin-shell .text-xs.uppercase:is(.tracking-wider, .tracking-widest, .tracking-\[0\.2em\]) {
+  text-transform: none;
+  letter-spacing: 0;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  color: rgb(23 24 26 / 0.62);
+}
+.admin-shell :is(button, a, select, input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"])).rounded-md:not(:has(img)),
+.admin-shell :is(button, a).rounded:not(:has(img)) {
+  border-radius: 9999px;
+}
+/* Pictures that open on click keep soft square corners. */
+.admin-shell :is(button, a):is(.rounded, .rounded-md):has(img) {
+  border-radius: 0.75rem;
+}
+.admin-shell :is(section, div, ul, ol, form, li, article, aside, details, label, table).bg-white:is(.ring-1, .border, .shadow-sm):not(.sticky, .fixed, .absolute) {
+  background-color: rgb(255 255 255 / 0.78);
+  --tw-ring-color: rgb(23 24 26 / 0.06);
+  border-color: rgb(23 24 26 / 0.06);
+}
+.admin-shell :is(section, form, article, aside, details).bg-white.rounded-lg,
+.admin-shell :is(section, form, article, aside, details).bg-white.rounded-md {
+  border-radius: 1.5rem;
+}
+.admin-shell textarea.rounded-md {
+  border-radius: 1rem;
+}
+
+/* A frosted card: the building block of the new look. */
+.glass {
+  background: rgb(255 255 255 / 0.72);
+  backdrop-filter: blur(18px) saturate(1.2);
+  -webkit-backdrop-filter: blur(18px) saturate(1.2);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.7), var(--shadow-sm);
+}
+
+/* Big, thin numbers for the tiles. */
+.kpi {
+  font-family: var(--font-display);
+  font-weight: 200;
+  letter-spacing: -0.04em;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
 }
 
 /* Native selects: our own chevron with room to breathe */
@@ -37,6 +142,9 @@ select {
     background: white !important;
     -webkit-print-color-adjust: exact;
     print-color-adjust: exact;
+  }
+  .admin-shell {
+    background: white !important;
   }
   .sheet {
     height: 10.98in !important;
