@@ -36,7 +36,7 @@ export default async function ShowLayout({ children, params }: { children: React
                   ← Shows
                 </Link>
                 <span className="rounded-full bg-white px-2.5 py-0.5 text-[11px] text-ink/70 ring-1 ring-black/5">{show.type}</span>
-                {show.openForSubmissions && <span className="rounded-full bg-lime px-2.5 py-0.5 text-[11px] font-medium text-ink">Open to submissions</span>}
+                {show.openForSubmissions && <span className="rounded-full bg-coral/20 px-2.5 py-0.5 text-[11px] font-medium text-coral-deep ring-1 ring-coral/30">Open to submissions</span>}
                 {show.decisionsReleased && <span className="rounded-full bg-white px-2.5 py-0.5 text-[11px] text-muted ring-1 ring-black/5">Decisions released</span>}
               </p>
               <div className="mt-2 flex flex-wrap items-center gap-3">

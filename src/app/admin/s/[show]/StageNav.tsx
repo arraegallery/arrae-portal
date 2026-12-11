@@ -33,7 +33,7 @@ export function StageTabs({ showId, current, facts }: { showId: string; current:
               >
                 <span
                   className={`grid h-7 w-7 shrink-0 place-items-center rounded-full text-[11px] font-semibold ${
-                    st.key === current ? "bg-lime text-ink" : done ? "bg-ink text-white" : "bg-white text-muted ring-1 ring-black/5"
+                    st.key === current ? "bg-coral/25 text-coral-deep ring-1 ring-coral/30" : done ? "bg-ink text-white" : "bg-white text-muted ring-1 ring-black/5"
                   }`}
                 >
                   {done ? "✓" : i + 1}
@@ -41,7 +41,7 @@ export function StageTabs({ showId, current, facts }: { showId: string; current:
                 <span className="flex flex-col leading-tight">
                   <span className={`whitespace-nowrap text-sm ${on ? "font-medium text-ink" : ""}`}>
                     {st.label}
-                    {st.key === current && <span className="ml-1.5 text-[10px] font-semibold uppercase tracking-wider text-lime-deep">now</span>}
+                    {st.key === current && <span className="ml-1.5 text-[10px] font-semibold uppercase tracking-wider text-coral-deep">now</span>}
                   </span>
                   <span className="whitespace-nowrap text-[11px] text-muted">{n ?? "\u00a0"}</span>
                 </span>

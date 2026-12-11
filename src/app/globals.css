@@ -5,10 +5,10 @@
   --color-ink: #1f1d1a;
   --color-muted: #6f6a62;
   --color-line: #e6e1d8;
-  /* Accent for the team portal: a soft lime used sparingly for "now" and what needs you. */
-  --color-lime: #d9f26a;
-  --color-lime-deep: #a9c62c;
-  --color-mist: #e8ece8;
+  /* Accent for the team portal: ARRAE coral, used see-through for "now" and what needs you. */
+  --color-coral: #ff7a66;
+  --color-coral-deep: #e2543f;
+  --color-mist: #fbe9e4;
   --font-display: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
   --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 }
@@ -25,10 +25,10 @@ body {
  * printed profile sheet keep their own look.
  */
 .admin-shell {
-  --color-paper: #f4f5f2;
-  --color-ink: #17181a;
+  --color-paper: #fbf5f2;
+  --color-ink: #1c1716;
   --color-muted: #7a7e80;
-  --color-line: #e4e6e2;
+  --color-line: #efe2dd;
   --font-display: var(--font-inter-tight), "Inter Tight", ui-sans-serif, system-ui, sans-serif;
   --font-sans: var(--font-inter), "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --radius-md: 0.75rem;
@@ -41,9 +41,9 @@ body {
   font-family: var(--font-sans);
   color: var(--color-ink);
   background:
-    radial-gradient(1200px 600px at 10% -10%, #e3ebe5 0%, transparent 60%),
-    radial-gradient(900px 500px at 95% 0%, #eef0e2 0%, transparent 55%),
-    radial-gradient(1000px 700px at 50% 110%, #e6e9ee 0%, transparent 60%),
+    radial-gradient(1200px 600px at 10% -10%, #ffd9cf 0%, transparent 60%),
+    radial-gradient(900px 500px at 95% 0%, #ffe7dc 0%, transparent 55%),
+    radial-gradient(1000px 700px at 50% 110%, #fcd3c9 0%, transparent 60%),
     var(--color-paper);
   background-attachment: fixed;
 }
