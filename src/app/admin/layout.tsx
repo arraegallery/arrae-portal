@@ -60,6 +60,15 @@ export default async function AdminLayout({ children }: { children: React.ReactN
                   ]}
                 />
                 <NavMenu
+                  label="Finance"
+                  items={[
+                    { href: "/admin/finance", label: "Artist payouts", hint: "who is owed, mark paid" },
+                    { href: "/admin/finance/sales", label: "Sales", hint: "from Shopify" },
+                    { href: "/admin/finance/takeovers", label: "Takeovers", hint: "fees, deposits, 10%" },
+                    { href: "/admin/finance/year", label: "Year totals", hint: "W-9 check" },
+                  ]}
+                />
+                <NavMenu
                   label="Settings"
                   items={[
                     { href: "/admin/applications", label: "Apply page", hint: "terms & reminders" },

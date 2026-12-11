@@ -3,6 +3,7 @@
     { "path": "/api/cron/agreement-reminders", "schedule": "0 14 * * *" },
     { "path": "/api/cron/schedule", "schedule": "0 13 * * *" },
     { "path": "/api/cron/schedule-evening", "schedule": "15 23 * * *" },
-    { "path": "/api/cron/schedule-night", "schedule": "30 3 * * *" }
+    { "path": "/api/cron/schedule-night", "schedule": "30 3 * * *" },
+    { "path": "/api/cron/finance", "schedule": "0 11 * * *" }
   ]
 }

@@ -579,3 +579,124 @@ export const internJournal = pgTable(
   },
   (t) => [primaryKey({ columns: [t.internshipId, t.weekStart] })],
 );
+
+// ---------------------------------------------------------------------------
+// Finance (owner only): Shopify sales, what each artist is owed, and payouts.
+// ---------------------------------------------------------------------------
+
+/** One Shopify order, copied by the finance sync. Totals are in USD, before any refunds. */
+export const finOrders = pgTable("fin_orders", {
+  /** Shopify order gid (gid://shopify/Order/…). */
+  id: text("id").primaryKey(),
+  /** "#1099" */
+  name: text("name").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull(),
+  /** pos, web, shopify_draft_order, … */
+  source: text("source"),
+  financialStatus: text("financial_status"),
+  gateways: text("gateways").array().default([]).notNull(),
+  subtotal: numeric("subtotal", { precision: 12, scale: 2 }),
+  tax: numeric("tax", { precision: 12, scale: 2 }),
+  shipping: numeric("shipping", { precision: 12, scale: 2 }),
+  total: numeric("total", { precision: 12, scale: 2 }),
+  refunded: numeric("refunded", { precision: 12, scale: 2 }),
+  cancelledAt: timestamp("cancelled_at", { withTimezone: true }),
+  syncedAt: timestamp("synced_at", { withTimezone: true }).defaultNow().notNull(),
+});
+
+/**
+ * One line of a Shopify order. Shopify's fields are refreshed by every sync; the match
+ * (artist, work, kind) and any override are ARRAE's and are never overwritten by a sync
+ * once someone set them by hand.
+ */
+export const finLines = pgTable("fin_lines", {
+  /** Shopify line item gid. */
+  id: text("id").primaryKey(),
+  orderId: text("order_id")
+    .notNull()
+    .references(() => finOrders.id, { onDelete: "cascade" }),
+  title: text("title").notNull(),
+  vendor: text("vendor"),
+  sku: text("sku"),
+  productId: text("product_id"),
+  quantity: integer("quantity").notNull(),
+  /** Quantity still sold after refunds and removals. */
+  currentQuantity: integer("current_quantity").notNull(),
+  /** What the buyer paid for the line after every discount, before tax, for the original quantity. */
+  netPrice: numeric("net_price", { precision: 12, scale: 2 }).notNull(),
+  listPrice: numeric("list_price", { precision: 12, scale: 2 }),
+  /** sale (artist gets a share) · deposit (custom-work deposit) · arrae (ARRAE's own, nobody to pay) · ignore (shipping, fees, tests) */
+  kind: text("kind").default("sale").notNull(),
+  artistId: text("artist_id").references(() => artists.id, { onDelete: "set null" }),
+  workId: text("work_id").references(() => works.id, { onDelete: "set null" }),
+  /** product · vendor · rule · manual — how the artist was found. Null = not matched yet. */
+  matchedBy: text("matched_by"),
+  /** Artist's share in percent when it differs from the usual rule (e.g. 60). */
+  sharePct: numeric("share_pct", { precision: 5, scale: 2 }),
+  /** A fixed amount owed to the artist for this line, replacing the calculation (e.g. after free shipping). */
+  amountOverride: numeric("amount_override", { precision: 12, scale: 2 }),
+  note: text("note"),
+  payoutId: text("payout_id"),
+  /** The amount actually paid for this line, frozen when it is marked paid. */
+  paidAmount: numeric("paid_amount", { precision: 12, scale: 2 }),
+});
+
+/** A payment to an artist (usually Zelle). Lines and adjustments point at it. Voiding puts them back to owed. */
+export const finPayouts = pgTable("fin_payouts", {
+  id: text("id").primaryKey(),
+  artistId: text("artist_id")
+    .notNull()
+    .references(() => artists.id, { onDelete: "cascade" }),
+  amount: numeric("amount", { precision: 12, scale: 2 }).notNull(),
+  paidOn: date("paid_on").notNull(),
+  method: text("method").default("Zelle").notNull(),
+  reference: text("reference"),
+  note: text("note"),
+  createdBy: text("created_by").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  voidedAt: timestamp("voided_at", { withTimezone: true }),
+  voidedBy: text("voided_by"),
+});
+
+/**
+ * Money owed to (+) or by (−) an artist that isn't a Shopify sale: a takeover deposit to
+ * give back, a cash sale, a correction.
+ */
+export const finAdjustments = pgTable("fin_adjustments", {
+  id: text("id").primaryKey(),
+  artistId: text("artist_id")
+    .notNull()
+    .references(() => artists.id, { onDelete: "cascade" }),
+  amount: numeric("amount", { precision: 12, scale: 2 }).notNull(),
+  dueOn: date("due_on").notNull(),
+  label: text("label").notNull(),
+  createdBy: text("created_by").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  payoutId: text("payout_id"),
+  deletedAt: timestamp("deleted_at", { withTimezone: true }),
+});
+
+/**
+ * A takeover's money terms: the artist (or collective) pays a flat fee plus a refundable
+ * deposit; their sales are theirs until the fee is earned back, then ARRAE keeps a
+ * commission (10%).
+ */
+export const finTakeoverTerms = pgTable("fin_takeover_terms", {
+  showId: text("show_id")
+    .primaryKey()
+    .references(() => shows.id, { onDelete: "cascade" }),
+  fee: numeric("fee", { precision: 12, scale: 2 }).default("0").notNull(),
+  deposit: numeric("deposit", { precision: 12, scale: 2 }).default("0").notNull(),
+  commissionPct: numeric("commission_pct", { precision: 5, scale: 2 }).default("10").notNull(),
+  note: text("note"),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+});
+
+/** Remembered matches for custom sale lines: a title or a vendor that always means this artist (or ARRAE / ignore). */
+export const finMatchRules = pgTable("fin_match_rules", {
+  /** "title:<normalized title>" or "vendor:<normalized vendor>" */
+  key: text("key").primaryKey(),
+  artistId: text("artist_id").references(() => artists.id, { onDelete: "cascade" }),
+  kind: text("kind").default("sale").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+});
