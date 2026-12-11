@@ -1,3 +1,4 @@
+import { runInternJobs } from "./intern-mail";
 import { and, asc, eq, gte, inArray, isNotNull, isNull, lte, ne } from "drizzle-orm";
 import { db, schema as s } from "@/db";
 import { notifyEmail, portalUrl } from "./notify";
@@ -193,6 +194,11 @@ export async function runScheduleJobs() {
     }
   }
   out.hours = await sendHoursReminders(now);
+  try {
+    out.interns = await runInternJobs(now);
+  } catch (e) {
+    out.interns = { error: (e as Error).message };
+  }
   // Swaps nobody took before the shift started quietly close.
   const stale = await db
     .select({ id: s.shiftSwaps.id })

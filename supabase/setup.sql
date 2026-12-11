@@ -468,4 +468,108 @@ INSERT INTO "drizzle"."__drizzle_migrations" (hash, created_at) VALUES ('61211cc
 ALTER TABLE "works" ADD COLUMN "archived_at" timestamp with time zone;
 ALTER TABLE "works" ADD COLUMN "archived_by" text;
 INSERT INTO "drizzle"."__drizzle_migrations" (hash, created_at) VALUES ('1d72958fe3dbe7fb0ed9fc05365d14edd1a12687e658ba83f3445939598c1519', 1794059224016);
+
+-- 0019_application_extra_works
+ALTER TABLE "applications" ADD COLUMN "extra_works_left" integer DEFAULT 0 NOT NULL;
+INSERT INTO "drizzle"."__drizzle_migrations" (hash, created_at) VALUES ('36296eb0ea758a19edfc0b073ef4e89cb10041fe7ccc65bd28c5850a3008120d', 1794670060862);
+
+-- 0020_show_work_damage_note
+ALTER TABLE "show_works" ADD COLUMN "damage_note" text;
+ALTER TABLE "show_works" ADD COLUMN "damage_noted_at" timestamp with time zone;
+ALTER TABLE "show_works" ADD COLUMN "damage_noted_by" text;
+INSERT INTO "drizzle"."__drizzle_migrations" (hash, created_at) VALUES ('1d48945a545a215c53cd1c73ec1703a40c6a69bc7a9094e126626252293a8958', 1795005090096);
+
+-- 0021_internships
+CREATE TABLE "intern_cards" (
+	"id" text PRIMARY KEY NOT NULL,
+	"internship_id" text NOT NULL,
+	"title" text NOT NULL,
+	"description" text,
+	"status" text DEFAULT 'todo' NOT NULL,
+	"due_date" date,
+	"checklist" jsonb DEFAULT '[]'::jsonb NOT NULL,
+	"sort" integer DEFAULT 0 NOT NULL,
+	"created_by" text NOT NULL,
+	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
+	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
+	"submitted_at" timestamp with time zone,
+	"done_at" timestamp with time zone,
+	"reminded_soon_at" timestamp with time zone,
+	"reminded_due_at" timestamp with time zone,
+	"reminded_late_at" timestamp with time zone
+);
+CREATE TABLE "intern_comments" (
+	"id" text PRIMARY KEY NOT NULL,
+	"card_id" text NOT NULL,
+	"author" text NOT NULL,
+	"body" text NOT NULL,
+	"created_at" timestamp with time zone DEFAULT now() NOT NULL
+);
+CREATE TABLE "intern_files" (
+	"id" text PRIMARY KEY NOT NULL,
+	"internship_id" text NOT NULL,
+	"card_id" text,
+	"storage_path" text,
+	"url" text,
+	"file_name" text NOT NULL,
+	"content_type" text,
+	"size_bytes" integer,
+	"work_sample" boolean DEFAULT false NOT NULL,
+	"uploaded_by" text NOT NULL,
+	"created_at" timestamp with time zone DEFAULT now() NOT NULL
+);
+CREATE TABLE "intern_journal" (
+	"internship_id" text NOT NULL,
+	"week_start" date NOT NULL,
+	"body" text NOT NULL,
+	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
+	CONSTRAINT "intern_journal_internship_id_week_start_pk" PRIMARY KEY("internship_id","week_start")
+);
+CREATE TABLE "internships" (
+	"id" text PRIMARY KEY NOT NULL,
+	"email" text NOT NULL,
+	"name" text NOT NULL,
+	"school" text,
+	"semester" text NOT NULL,
+	"start_date" date NOT NULL,
+	"end_date" date NOT NULL,
+	"required_hours" real NOT NULL,
+	"manager_email" text,
+	"duties" text,
+	"panther_id" text,
+	"student_email" text,
+	"phone" text,
+	"course" text,
+	"credits" integer,
+	"details_at" timestamp with time zone,
+	"student_signature" text,
+	"student_signed_at" timestamp with time zone,
+	"supervisor_signature" text,
+	"supervisor_signed_at" timestamp with time zone,
+	"supervisor_signed_by" text,
+	"fiu_signed_path" text,
+	"fiu_signed_at" timestamp with time zone,
+	"final_report" text,
+	"final_report_at" timestamp with time zone,
+	"evaluation" text,
+	"evaluation_signature" text,
+	"evaluation_signed_at" timestamp with time zone,
+	"welcome_sent_at" timestamp with time zone,
+	"behind_alert_at" date,
+	"ended_at" timestamp with time zone,
+	"created_by" text,
+	"created_at" timestamp with time zone DEFAULT now() NOT NULL
+);
+ALTER TABLE "hour_logs" ADD COLUMN "card_id" text;
+ALTER TABLE "intern_cards" ADD CONSTRAINT "intern_cards_internship_id_internships_id_fk" FOREIGN KEY ("internship_id") REFERENCES "public"."internships"("id") ON DELETE cascade ON UPDATE no action;
+ALTER TABLE "intern_comments" ADD CONSTRAINT "intern_comments_card_id_intern_cards_id_fk" FOREIGN KEY ("card_id") REFERENCES "public"."intern_cards"("id") ON DELETE cascade ON UPDATE no action;
+ALTER TABLE "intern_files" ADD CONSTRAINT "intern_files_internship_id_internships_id_fk" FOREIGN KEY ("internship_id") REFERENCES "public"."internships"("id") ON DELETE cascade ON UPDATE no action;
+ALTER TABLE "intern_files" ADD CONSTRAINT "intern_files_card_id_intern_cards_id_fk" FOREIGN KEY ("card_id") REFERENCES "public"."intern_cards"("id") ON DELETE cascade ON UPDATE no action;
+ALTER TABLE "intern_journal" ADD CONSTRAINT "intern_journal_internship_id_internships_id_fk" FOREIGN KEY ("internship_id") REFERENCES "public"."internships"("id") ON DELETE cascade ON UPDATE no action;
+ALTER TABLE "internships" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "intern_cards" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "intern_files" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "intern_comments" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "intern_journal" ENABLE ROW LEVEL SECURITY;
+INSERT INTO "drizzle"."__drizzle_migrations" (hash, created_at) VALUES ('96345d14026159380e9c57315f4fdda83ba47a8cd33780a88bbe838590f286b2', 1797010407219);
 COMMIT;

@@ -7,6 +7,7 @@ import { arraeRecipients, notifyEmail, portalUrl } from "@/lib/notify";
 import { canStillSwap, galleryInstant, longDate, minutesOf, newId, requireAssistant, swapCutoffHours } from "@/lib/schedule";
 import { callName, kindLabelOf, shiftTime } from "@/lib/schedule-kinds";
 import { announceSwap, announceSwapTaken } from "@/lib/schedule-mail";
+import { myInternship } from "@/lib/interns";
 
 const refresh = () => {
   revalidatePath("/schedule");
@@ -95,7 +96,7 @@ export async function pickUpShift(shiftId: string) {
   refresh();
 }
 
-export type LogInput = { id?: string; shiftId?: string | null; date: string; startTime: string; endTime: string; note: string; email?: string };
+export type LogInput = { id?: string; shiftId?: string | null; date: string; startTime: string; endTime: string; note: string; email?: string; cardId?: string | null };
 
 /** Saves hours worked. Assistants log their own; owners can log or fix anyone's. */
 export async function saveHours(input: LogInput) {
@@ -112,7 +113,16 @@ export async function saveHours(input: LogInput) {
     if (!sh) throw new Error("That shift no longer exists");
     if (!r.owner && sh.assistantEmail !== email) throw new Error("That isn't your shift");
   }
+  // Interns: "What I did" is their journal, so it's required, and it can point at a board card.
+  const internship = await myInternship(email);
+  if (internship && !r.owner && !input.note.trim()) throw new Error("Write a line about what you did. It goes in your journal.");
+  let cardId: string | null = null;
+  if (input.cardId && internship) {
+    const [c] = await db.select({ id: s.internCards.id }).from(s.internCards).where(and(eq(s.internCards.id, input.cardId), eq(s.internCards.internshipId, internship.id)));
+    cardId = c?.id ?? null;
+  }
   const row = {
+    cardId,
     shiftId: input.shiftId || null,
     email,
     date: input.date,
