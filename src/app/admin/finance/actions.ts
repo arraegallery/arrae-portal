@@ -5,7 +5,7 @@ import { revalidatePath } from "next/cache";
 import { db, schema as s } from "@/db";
 import { asResult } from "@/lib/action-result";
 import { cents } from "@/lib/finance/compute";
-import { loadBalances } from "@/lib/finance/data";
+import { recordPayout } from "@/lib/finance/payouts";
 import { titleKey } from "@/lib/finance/match";
 import { syncShopifyOrders } from "@/lib/finance/sync";
 import { newId } from "@/lib/schedule";
@@ -74,33 +74,13 @@ export async function setLineAmount(lineId: string, sharePct: number | null, amo
   });
 }
 
-/** Records a payment to one artist for the ticked items. Amounts are worked out again here, never taken from the page. */
+/** Records a payment to one artist for the ticked items. */
 export async function markPaid(input: { artistId: string; keys: string[]; paidOn: string; method: string; reference: string; note: string }) {
   return asResult(async () => {
     const me = await requireOwner();
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(input.paidOn)) throw new Error("Pick the date you paid.");
-    const balance = (await loadBalances()).find((b) => b.artistId === input.artistId);
-    const picked = balance?.items.filter((i) => input.keys.includes(i.key)) ?? [];
-    if (!picked.length) throw new Error("Nothing ticked to pay (or it was already paid). Reload the page.");
-    const total = cents(picked.reduce((n, i) => n + i.amount, 0));
-    const id = newId("pay");
-    await db.insert(s.finPayouts).values({
-      id,
-      artistId: input.artistId,
-      amount: money(total),
-      paidOn: input.paidOn,
-      method: input.method.trim() || "Zelle",
-      reference: input.reference.trim() || null,
-      note: input.note.trim() || null,
-      createdBy: me,
-    });
-    for (const i of picked) {
-      const [kind, key] = [i.key.slice(0, i.key.indexOf(":")), i.key.slice(i.key.indexOf(":") + 1)];
-      if (kind === "line") await db.update(s.finLines).set({ payoutId: id, paidAmount: money(i.amount) }).where(and(eq(s.finLines.id, key), isNull(s.finLines.payoutId)));
-      else await db.update(s.finAdjustments).set({ payoutId: id }).where(and(eq(s.finAdjustments.id, key), isNull(s.finAdjustments.payoutId)));
-    }
+    const r = await recordPayout(me, input);
     done();
-    return { total, count: picked.length };
+    return { total: r.total, count: r.count };
   });
 }
 
@@ -111,6 +91,7 @@ export async function voidPayout(payoutId: string) {
     await db.update(s.finPayouts).set({ voidedAt: new Date(), voidedBy: me }).where(and(eq(s.finPayouts.id, payoutId), isNull(s.finPayouts.voidedAt)));
     await db.update(s.finLines).set({ payoutId: null, paidAmount: null }).where(eq(s.finLines.payoutId, payoutId));
     await db.update(s.finAdjustments).set({ payoutId: null }).where(eq(s.finAdjustments.payoutId, payoutId));
+    await db.update(s.finBankTxns).set({ payoutId: null }).where(eq(s.finBankTxns.payoutId, payoutId));
     done();
   });
 }
