@@ -82,7 +82,7 @@ export function AddSale({ artists }: { artists: { id: string; name: string }[] }
       </div>
       <div className="flex flex-wrap items-end gap-2">
         <label className="text-xs text-muted">
-          Paid by
+          Buyer paid with
           <select value={method} onChange={(e) => setMethod(e.target.value)} className={`mt-1 block ${field}`}>
             {METHODS.map((m) => (
               <option key={m}>{m}</option>
@@ -108,7 +108,9 @@ export function AddSale({ artists }: { artists: { id: string; name: string }[] }
           Add sale
         </button>
       </div>
-      <p className="text-xs text-muted">The price is what the buyer paid before tax, after any discount. A takeover artist&rsquo;s sale follows the takeover terms unless you type a share.</p>
+      <p className="text-xs text-muted">
+        The artist isn&rsquo;t marked paid. Their share goes into Artist payouts, due 30 days after the sale (a deposit share is due right away), and you mark it paid there when you send it. The price is what the buyer paid before tax, after any discount. A takeover artist&rsquo;s sale follows the takeover terms unless you type a share.
+      </p>
       {msg && <p className={`text-xs ${msg.ok ? "text-emerald-700" : "text-rose-700"}`}>{msg.text}</p>}
     </section>
   );
