@@ -16,33 +16,35 @@ export function StageTabs({ showId, current, facts }: { showId: string; current:
     onRef.current?.scrollIntoView({ block: "nearest", inline: "center" });
   }, [active]);
   return (
-    <nav aria-label="Show steps" className="-mx-4 mt-5 overflow-x-auto px-4">
-      <ol className="flex min-w-max border-b border-line">
+    <nav aria-label="Show steps" className="-mx-2 mt-6 overflow-x-auto px-2">
+      <ol className="flex min-w-max gap-1 rounded-full bg-ink/[0.04] p-1">
         {STAGES.map((st, i) => {
           const on = st.key === active;
           const done = i < nowIndex;
           const n = stageCount(st.key, facts);
           return (
-            <li key={st.key}>
+            <li key={st.key} className="flex-1">
               <Link
                 href={`/admin/s/${showId}/${st.key}`}
                 ref={on ? onRef : undefined}
                 title={st.hint}
                 aria-current={on ? "page" : undefined}
-                className={`-mb-px flex flex-col border-b-2 px-4 pb-2.5 pt-1 transition ${on ? "border-ink text-ink" : "border-transparent text-muted hover:text-ink"}`}
+                className={`flex items-center gap-2.5 rounded-full py-1.5 pl-1.5 pr-4 transition ${on ? "bg-white shadow-sm" : "text-ink/60 hover:bg-white/60 hover:text-ink"}`}
               >
-                <span className="flex items-center gap-2 text-sm">
-                  <span
-                    className={`flex h-5 w-5 items-center justify-center rounded-full text-[11px] font-medium ${
-                      st.key === current ? "bg-ink text-white" : done ? "bg-emerald-600 text-white" : "bg-white text-muted ring-1 ring-line"
-                    }`}
-                  >
-                    {done ? "✓" : i + 1}
-                  </span>
-                  <span className={on ? "font-medium" : ""}>{st.label}</span>
-                  {st.key === current && <span className="rounded-full bg-ink/10 px-1.5 text-[10px] uppercase tracking-wider text-ink">now</span>}
+                <span
+                  className={`grid h-7 w-7 shrink-0 place-items-center rounded-full text-[11px] font-semibold ${
+                    st.key === current ? "bg-lime text-ink" : done ? "bg-ink text-white" : "bg-white text-muted ring-1 ring-black/5"
+                  }`}
+                >
+                  {done ? "✓" : i + 1}
                 </span>
-                <span className="pl-7 text-xs text-muted">{n ?? " "}</span>
+                <span className="flex flex-col leading-tight">
+                  <span className={`text-sm ${on ? "font-medium text-ink" : ""}`}>
+                    {st.label}
+                    {st.key === current && <span className="ml-1.5 text-[10px] font-semibold uppercase tracking-wider text-lime-deep">now</span>}
+                  </span>
+                  <span className="text-[11px] text-muted">{n ?? "\u00a0"}</span>
+                </span>
               </Link>
             </li>
           );
@@ -60,7 +62,7 @@ function StageGuide({ showId, active, current }: { showId: string; active: Stage
   const next = STAGES[i + 1];
   const now = STAGES.find((x) => x.key === current)!;
   return (
-    <p className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2 text-sm text-muted">
+    <p className="flex flex-wrap items-center gap-x-3 gap-y-1 px-2 pb-1 pt-3 text-sm text-muted">
       <span>
         <b className="font-medium text-ink">Step {i + 1}:</b> {st.hint}.
       </span>
@@ -75,7 +77,7 @@ function StageGuide({ showId, active, current }: { showId: string; active: Stage
         </Link>
       )}
       {active === current && next && (
-        <Link href={`/admin/s/${showId}/${next.key}`} className="ml-auto rounded-md bg-white px-3 py-1 text-ink ring-1 ring-line hover:bg-paper">
+        <Link href={`/admin/s/${showId}/${next.key}`} className="ml-auto rounded-full bg-ink px-4 py-1.5 text-white transition hover:bg-ink/85">
           Next step: {next.label} →
         </Link>
       )}
@@ -93,7 +95,7 @@ export function ShowSwitcher({ current, shows }: { current: string; shows: { id:
       value={current}
       onChange={(e) => router.push(`/admin/s/${e.target.value}${step ? `/${step}` : ""}`)}
       aria-label="Choose a show"
-      className="max-w-72 rounded-md bg-white px-2 py-1.5 text-sm ring-1 ring-line"
+      className="max-w-72 rounded-full bg-white px-4 py-2 text-sm shadow-sm ring-1 ring-black/5"
     >
       {shows.map((x) => (
         <option key={x.id} value={x.id}>

@@ -19,23 +19,43 @@ export default async function ShowLayout({ children, params }: { children: React
     show.opensOn && `Opens ${fmt(show.opensOn)}`,
     show.closesOn && `Closes ${fmt(show.closesOn)}`,
   ].filter(Boolean);
+  const kpis = [
+    { label: "Applicants", value: facts.applicants },
+    { label: "Works submitted", value: facts.works },
+    { label: "In the show", value: facts.selected },
+    { label: "Dropped off", value: facts.selected ? `${facts.received}/${facts.selected}` : 0 },
+  ];
   return (
     <div>
       <header className="mx-auto max-w-[1600px] px-4 pt-6">
-        <p className="text-xs uppercase tracking-[0.2em] text-muted">
-          <Link href="/admin/s" className="hover:text-ink hover:underline">
-            Shows
-          </Link>{" "}
-          · {show.type}
-        </p>
-        <div className="flex flex-wrap items-center gap-3">
-          <h1 className="font-display text-4xl">{show.name}</h1>
-          <ShowSwitcher current={show.id} shows={shows.filter((x) => x.type !== "ARRAE Finds").map((x) => ({ id: x.id, name: x.name }))} />
-          {show.openForSubmissions && <span className="rounded-full bg-emerald-50 px-2.5 py-1 text-xs text-emerald-800 ring-1 ring-emerald-200">Open to submissions</span>}
-          {show.decisionsReleased && <span className="rounded-full bg-white px-2.5 py-1 text-xs text-muted ring-1 ring-line">Decisions released</span>}
+        <div className="glass rounded-[2rem] p-6 pb-3">
+          <div className="flex flex-wrap items-start justify-between gap-6">
+            <div className="min-w-0">
+              <p className="flex items-center gap-2 text-sm text-muted">
+                <Link href="/admin/s" className="hover:text-ink">
+                  ← Shows
+                </Link>
+                <span className="rounded-full bg-white px-2.5 py-0.5 text-[11px] text-ink/70 ring-1 ring-black/5">{show.type}</span>
+                {show.openForSubmissions && <span className="rounded-full bg-lime px-2.5 py-0.5 text-[11px] font-medium text-ink">Open to submissions</span>}
+                {show.decisionsReleased && <span className="rounded-full bg-white px-2.5 py-0.5 text-[11px] text-muted ring-1 ring-black/5">Decisions released</span>}
+              </p>
+              <div className="mt-2 flex flex-wrap items-center gap-3">
+                <h1 className="font-display text-5xl">{show.name}</h1>
+                <ShowSwitcher current={show.id} shows={shows.filter((x) => x.type !== "ARRAE Finds").map((x) => ({ id: x.id, name: x.name }))} />
+              </div>
+              {dates.length > 0 && <p className="mt-1 text-sm text-muted">{dates.join(" · ")}</p>}
+            </div>
+            <dl className="grid grid-cols-2 gap-x-8 gap-y-3 sm:grid-cols-4">
+              {kpis.map((k) => (
+                <div key={k.label}>
+                  <dt className="text-xs text-muted">{k.label}</dt>
+                  <dd className="kpi mt-1 text-4xl">{k.value}</dd>
+                </div>
+              ))}
+            </dl>
+          </div>
+          <StageTabs showId={show.id} current={current} facts={facts} />
         </div>
-        {dates.length > 0 && <p className="mt-1 text-sm text-muted">{dates.join(" · ")}</p>}
-        <StageTabs showId={show.id} current={current} facts={facts} />
       </header>
       {children}
     </div>

@@ -15,15 +15,15 @@ export default async function AdminLayout({ children }: { children: React.ReactN
   const fresh = owner ? await getNewSubmissionCount(email) : 0;
   const onSchedule = !owner && !!(await assistantFor(email));
   return (
-    <div className="min-h-screen">
+    <div className="admin-shell min-h-screen">
       <ImageRefresher />
-      <header className="sticky top-0 z-30 border-b border-line bg-paper/95 backdrop-blur print:hidden">
-        <div className="mx-auto flex max-w-[1600px] flex-wrap items-center gap-x-6 gap-y-2 px-4 py-3">
+      <header className="sticky top-0 z-30 px-3 pt-3 print:hidden">
+        <div className="glass mx-auto flex max-w-[1600px] flex-wrap items-center gap-x-4 gap-y-2 rounded-[1.75rem] py-2 pl-5 pr-2">
           <Link href="/admin" aria-label="ARRAE home" className="shrink-0">
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src="/arrae-logo.png" alt="ARRAE" width={858} height={310} className="h-6 w-auto" />
+            <img src="/arrae-logo.png" alt="ARRAE" width={858} height={310} className="h-5 w-auto" />
           </Link>
-          <nav className="flex flex-wrap items-center gap-1 text-sm">
+          <nav className="flex flex-wrap items-center gap-0.5 rounded-full bg-ink/[0.04] p-1 text-sm lg:mx-auto">
             {owner ? (
               <>
                 <NavTop href="/admin" badge={fresh} tone="red">
@@ -79,9 +79,13 @@ export default async function AdminLayout({ children }: { children: React.ReactN
             )}
           </nav>
           <SearchBox />
-          <Link href="/admin/account" className="text-xs text-muted hover:text-ink hover:underline" title="My account: password and sign out">
-            {email}
-            {!owner && " · team"}
+          <Link
+            href="/admin/account"
+            className="flex items-center gap-2 rounded-full py-1 pl-1 pr-3 text-xs text-muted transition hover:bg-white hover:text-ink"
+            title={`${email}${owner ? "" : " · team"}: password and sign out`}
+          >
+            <span className="grid h-8 w-8 place-items-center rounded-full bg-ink text-[11px] font-medium uppercase text-white">{email.slice(0, 2)}</span>
+            <span className="hidden xl:inline">{owner ? "My account" : "Team"}</span>
           </Link>
         </div>
       </header>
