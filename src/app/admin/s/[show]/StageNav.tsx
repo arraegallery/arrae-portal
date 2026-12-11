@@ -39,11 +39,11 @@ export function StageTabs({ showId, current, facts }: { showId: string; current:
                   {done ? "✓" : i + 1}
                 </span>
                 <span className="flex flex-col leading-tight">
-                  <span className={`text-sm ${on ? "font-medium text-ink" : ""}`}>
+                  <span className={`whitespace-nowrap text-sm ${on ? "font-medium text-ink" : ""}`}>
                     {st.label}
                     {st.key === current && <span className="ml-1.5 text-[10px] font-semibold uppercase tracking-wider text-lime-deep">now</span>}
                   </span>
-                  <span className="text-[11px] text-muted">{n ?? "\u00a0"}</span>
+                  <span className="whitespace-nowrap text-[11px] text-muted">{n ?? "\u00a0"}</span>
                 </span>
               </Link>
             </li>

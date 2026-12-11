@@ -79,8 +79,8 @@ export function Dashboard({
     <main className="mx-auto max-w-[1400px] px-4 pb-24">
       <section className="flex flex-wrap items-end justify-between gap-4 pb-8 pt-10">
         <div>
-          <h1 className="font-display text-5xl leading-tight">{hello} 👋</h1>
-          <p className="font-display text-3xl leading-tight text-muted">Here&rsquo;s ARRAE today, {today}.</p>
+          <h1 className="font-display text-4xl leading-tight sm:text-5xl">{hello} 👋</h1>
+          <p className="font-display text-2xl leading-tight text-muted sm:text-3xl">Here&rsquo;s ARRAE today, {today}.</p>
         </div>
         <div className="flex items-center gap-2 text-sm">
           {editing && lastRowEmpty && (

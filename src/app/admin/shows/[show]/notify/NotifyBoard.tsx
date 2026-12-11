@@ -140,7 +140,7 @@ export function NotifyBoard({
     <main className="mx-auto max-w-6xl px-4 pb-24">
 {!embedded && (
       <section className="py-6">
-        <p className="text-xs uppercase tracking-[0.2em] text-muted">Private to ARRAE · {show.name}</p>
+        <p className="text-xs uppercase tracking-[0.2em] text-muted">{show.name}</p>
         <h1 className="font-display text-4xl">Notify artists</h1>
         <p className="mt-1 max-w-3xl text-sm text-muted">
           Every artist with selected works in {show.name} gets their own email: a welcome back for returning artists, a welcome for first-time artists. Each one lists their selected works, the

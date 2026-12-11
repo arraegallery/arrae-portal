@@ -144,7 +144,7 @@ export function WorksTracker({ show, works, replacements, hasDropoffWindow, owne
 
       {owner && replacements.length > 0 && <Replacements show={show} replacements={replacements} emailReady={emailReady} onOpen={setOpenId} />}
 
-      <div className="sticky top-[57px] z-20 -mx-4 flex flex-wrap items-center gap-2 border-b border-line bg-paper/95 px-4 py-3 backdrop-blur">
+      <div className="sticky top-2 z-20 flex lg:top-[80px] flex-wrap items-center gap-2 rounded-[1.75rem] bg-white/75 px-3 py-2 shadow-sm ring-1 ring-black/5 backdrop-blur">
         {(["all", "waiting", "booked", "received", "unavailable", ...(counts.damage ? ["damage"] : [])] as Filter[]).map((f) => (
           <button
             key={f}

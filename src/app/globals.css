@@ -66,6 +66,43 @@ body {
   letter-spacing: normal;
 }
 
+/*
+ * Rolling the look across every team page without touching each one:
+ * page titles get bigger, small-caps labels become quiet sentence-case labels,
+ * buttons and fields become pills, and white panels become frosted cards.
+ */
+.admin-shell h1.font-display.text-4xl {
+  font-size: 3rem;
+  line-height: 1.1;
+}
+.admin-shell .text-xs.uppercase:is(.tracking-wider, .tracking-widest, .tracking-\[0\.2em\]) {
+  text-transform: none;
+  letter-spacing: 0;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  color: rgb(23 24 26 / 0.62);
+}
+.admin-shell :is(button, a, select, input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"])).rounded-md:not(:has(img)),
+.admin-shell :is(button, a).rounded:not(:has(img)) {
+  border-radius: 9999px;
+}
+/* Pictures that open on click keep soft square corners. */
+.admin-shell :is(button, a):is(.rounded, .rounded-md):has(img) {
+  border-radius: 0.75rem;
+}
+.admin-shell :is(section, div, ul, ol, form, li, article, aside, details, label, table).bg-white:is(.ring-1, .border, .shadow-sm):not(.sticky, .fixed, .absolute) {
+  background-color: rgb(255 255 255 / 0.78);
+  --tw-ring-color: rgb(23 24 26 / 0.06);
+  border-color: rgb(23 24 26 / 0.06);
+}
+.admin-shell :is(section, form, article, aside, details).bg-white.rounded-lg,
+.admin-shell :is(section, form, article, aside, details).bg-white.rounded-md {
+  border-radius: 1.5rem;
+}
+.admin-shell textarea.rounded-md {
+  border-radius: 1rem;
+}
+
 /* A frosted card: the building block of the new look. */
 .glass {
   background: rgb(255 255 255 / 0.72);

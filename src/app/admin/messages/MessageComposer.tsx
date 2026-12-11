@@ -106,7 +106,6 @@ export function MessageComposer({ artists, shows, history, me, configured }: { a
   return (
     <main className="mx-auto max-w-6xl px-4 pb-24">
       <section className="py-6">
-        <p className="text-xs uppercase tracking-[0.2em] text-muted">Private to ARRAE</p>
         <h1 className="font-display text-4xl">Message artists</h1>
         <p className="mt-1 max-w-2xl text-sm text-muted">
           Each artist gets their own copy in the ARRAE email design, from hello@arraegallery.com, so nobody sees anyone else's address. Replies come back to hello@arraegallery.com.

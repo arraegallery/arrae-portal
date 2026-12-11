@@ -56,7 +56,6 @@ export function LogisticsBoard({ windows, shows, owner, feedUrl }: Data & { owne
     <main className="mx-auto max-w-5xl px-4 pb-24">
       <section className="flex flex-wrap items-end justify-between gap-4 py-6">
         <div>
-          <p className="text-xs uppercase tracking-[0.2em] text-muted">Private to ARRAE</p>
           <h1 className="font-display text-4xl">Logistics</h1>
           <p className="mt-1 max-w-2xl text-sm text-muted">
             Set the days and hours for drop-offs and pick-ups. Artists with works selected for that show pick a time in their studio, and you mark each work as it comes in or goes home.

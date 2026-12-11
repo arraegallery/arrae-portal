@@ -17,7 +17,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
   return (
     <div className="admin-shell min-h-screen">
       <ImageRefresher />
-      <header className="sticky top-0 z-30 px-3 pt-3 print:hidden">
+      <header className="relative top-0 z-30 px-3 pt-3 lg:sticky print:hidden">
         <div className="glass mx-auto flex max-w-[1600px] flex-wrap items-center gap-x-4 gap-y-2 rounded-[1.75rem] py-2 pl-5 pr-2">
           <Link href="/admin" aria-label="ARRAE home" className="shrink-0">
             {/* eslint-disable-next-line @next/next/no-img-element */}

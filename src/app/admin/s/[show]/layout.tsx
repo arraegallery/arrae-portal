@@ -27,7 +27,7 @@ export default async function ShowLayout({ children, params }: { children: React
   ];
   return (
     <div>
-      <header className="mx-auto max-w-[1600px] px-4 pt-6">
+      <header className="mx-auto max-w-[1600px] px-4 pb-4 pt-6">
         <div className="glass rounded-[2rem] p-6 pb-3">
           <div className="flex flex-wrap items-start justify-between gap-6">
             <div className="min-w-0">
@@ -40,7 +40,7 @@ export default async function ShowLayout({ children, params }: { children: React
                 {show.decisionsReleased && <span className="rounded-full bg-white px-2.5 py-0.5 text-[11px] text-muted ring-1 ring-black/5">Decisions released</span>}
               </p>
               <div className="mt-2 flex flex-wrap items-center gap-3">
-                <h1 className="font-display text-5xl">{show.name}</h1>
+                <h1 className="font-display text-4xl sm:text-5xl">{show.name}</h1>
                 <ShowSwitcher current={show.id} shows={shows.filter((x) => x.type !== "ARRAE Finds").map((x) => ({ id: x.id, name: x.name }))} />
               </div>
               {dates.length > 0 && <p className="mt-1 text-sm text-muted">{dates.join(" · ")}</p>}

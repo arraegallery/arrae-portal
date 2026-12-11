@@ -152,7 +152,7 @@ export function ArtistProfile({
           )}
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2">
-              <h1 className="font-display text-5xl">{saved.name}</h1>
+              <h1 className="font-display text-4xl sm:text-5xl">{saved.name}</h1>
               {!owner && <span className="rounded-full bg-white px-2.5 py-0.5 text-xs text-muted ring-1 ring-black/5">View only</span>}
               {profile.onWaitlist && <span className={`rounded-full px-2.5 py-0.5 text-xs ring-1 ${STATUS_TONE.Waitlist}`}>On waitlist</span>}
             </div>
@@ -185,7 +185,7 @@ export function ArtistProfile({
         </div>
       </section>
 
-      <nav aria-label="Jump to" className="sticky top-[84px] z-20 my-6 flex w-fit max-w-full gap-1 overflow-x-auto rounded-full bg-white/70 p-1 text-sm shadow-sm ring-1 ring-black/5 backdrop-blur">
+      <nav aria-label="Jump to" className="sticky top-2 z-20 my-6 lg:top-[84px] flex w-fit max-w-full gap-1 overflow-x-auto rounded-full bg-white/70 p-1 text-sm shadow-sm ring-1 ring-black/5 backdrop-blur">
         {[
           ["#works", "Works"],
           ["#shows", "Shows"],

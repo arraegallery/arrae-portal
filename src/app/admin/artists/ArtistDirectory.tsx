@@ -22,7 +22,6 @@ export function ArtistDirectory({ artists, owner }: { artists: Row[]; owner: boo
     <main className="mx-auto max-w-5xl px-4 pb-24">
       <section className="flex flex-wrap items-end justify-between gap-4 py-6">
         <div>
-          <p className="text-xs uppercase tracking-[0.2em] text-muted">Private to ARRAE</p>
           <h1 className="font-display text-4xl">{owner ? "Artists" : "Roster artists"}</h1>
         </div>
         <div className="flex flex-wrap items-center gap-2 text-sm">

@@ -197,7 +197,7 @@ export function ReviewBoard({
       <ShowTabs showId={show.id} active="review" sandboxCount={sandbox.size} newCount={entries.filter((e) => e.group === "New applicant" && e.application && e.application.status !== "Withdrawn").length} />
       </>)}
 
-      <section className="z-20 -mx-4 md:sticky md:top-[57px] mb-6 mt-4 flex flex-wrap items-center gap-2 border-y border-line bg-paper/95 px-4 py-2 text-sm backdrop-blur">
+      <section className="z-20 mb-6 mt-4 flex flex-wrap items-center gap-2 rounded-[1.75rem] bg-white/75 px-3 py-2 text-sm shadow-sm ring-1 ring-black/5 backdrop-blur lg:sticky lg:top-[80px]">
         <div className="flex rounded-md bg-white p-0.5 ring-1 ring-line">
           {(["artists", "works"] as View[]).map((v) => (
             <button key={v} onClick={() => setView(v)} className={`rounded px-3 py-1 ${view === v ? "bg-ink text-white" : ""}`}>

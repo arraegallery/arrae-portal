@@ -162,7 +162,7 @@ export function ShopifyWorks({ data }: { data: Data }) {
       </div>
 
       {tickable && shown.length > 0 && (
-        <div className="sticky top-14 z-10 mb-4 flex flex-wrap items-center gap-2 rounded-lg bg-white p-3 text-sm shadow-sm ring-1 ring-line">
+        <div className="sticky top-2 z-10 mb-4 lg:top-[80px] flex flex-wrap items-center gap-2 rounded-lg bg-white p-3 text-sm shadow-sm ring-1 ring-line">
           <button onClick={() => setTicked(new Set([...ticked, ...shown.map((r) => r.id)]))} className="rounded px-2 py-1 ring-1 ring-line">
             Tick all {shown.length}
           </button>

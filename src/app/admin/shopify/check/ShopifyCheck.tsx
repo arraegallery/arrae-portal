@@ -37,7 +37,6 @@ export function ShopifyCheck({ shows, show, rows }: Data) {
   return (
     <main className="mx-auto max-w-6xl px-4 pb-24">
       <section className="py-6">
-        <p className="text-xs uppercase tracking-[0.2em] text-muted">Private to ARRAE</p>
         <h1 className="font-display text-4xl">Shopify check-over</h1>
         <p className="mt-1 max-w-3xl text-sm text-muted">
           Every selected work for a show, with what Shopify needs: photo, title, price, size, medium, year, and the artist&rsquo;s bio and collection. Fix anything flagged on the artist&rsquo;s

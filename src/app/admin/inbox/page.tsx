@@ -9,7 +9,6 @@ export default async function InboxPage({ searchParams }: { searchParams: Promis
   return (
     <main className="mx-auto max-w-3xl px-4 pb-24">
       <section className="py-6">
-        <p className="text-xs uppercase tracking-[0.2em] text-muted">Private to ARRAE</p>
         <h1 className="font-display text-4xl">Inbox</h1>
         <p className="mt-1 text-sm text-muted">
           Conversations with artists from their studio. To start one, open an artist&apos;s profile and write under Messages.
