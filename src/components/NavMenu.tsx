@@ -7,7 +7,7 @@ import { useEffect, useRef, useState } from "react";
 export type NavItem = { href: string; label: string; hint?: string; badge?: number; divider?: boolean };
 
 const Badge = ({ n, tone = "ink" }: { n: number; tone?: "ink" | "red" }) =>
-  n > 0 ? <span className={`ml-1.5 rounded-full px-1.5 py-0.5 text-[10px] font-semibold ${tone === "red" ? "bg-red-500 text-white" : "bg-lime text-ink"}`}>{n}</span> : null;
+  n > 0 ? <span className={`ml-1.5 rounded-full px-1.5 py-0.5 text-[10px] font-semibold ${tone === "red" ? "bg-red-500 text-white" : "bg-coral/25 text-coral-deep ring-1 ring-coral/30"}`}>{n}</span> : null;
 
 const pill = (active: boolean) =>
   `inline-flex items-center rounded-full px-3.5 py-1.5 transition ${active ? "bg-white text-ink shadow-sm" : "text-ink/70 hover:bg-white/70 hover:text-ink"}`;

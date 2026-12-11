@@ -44,11 +44,11 @@ export async function HomeTop({ email }: { email: string }) {
         <Link
           key={t.label}
           href={t.href}
-          className={`group relative flex min-h-40 flex-col justify-between overflow-hidden rounded-[1.75rem] p-5 transition hover:-translate-y-0.5 hover:shadow-md ${t.accent ? "bg-lime" : "glass"}`}
+          className={`group relative flex min-h-40 flex-col justify-between overflow-hidden rounded-[1.75rem] p-5 transition hover:-translate-y-0.5 hover:shadow-md ${t.accent ? "bg-coral/20 ring-1 ring-coral/25 backdrop-blur" : "glass"}`}
         >
           <span className="flex items-start justify-between gap-3">
             <span className="text-sm text-ink/70">{t.label}</span>
-            <span className={`grid h-8 w-8 shrink-0 place-items-center rounded-full text-sm transition group-hover:rotate-[-45deg] ${t.accent ? "bg-ink text-lime" : "bg-white text-ink ring-1 ring-black/5"}`}>→</span>
+            <span className={`grid h-8 w-8 shrink-0 place-items-center rounded-full text-sm transition group-hover:rotate-[-45deg] ${t.accent ? "bg-coral text-white" : "bg-white text-ink ring-1 ring-black/5"}`}>→</span>
           </span>
           <span>
             <span className="flex items-baseline gap-2">

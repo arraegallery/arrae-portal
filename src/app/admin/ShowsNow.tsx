@@ -57,7 +57,7 @@ export async function ShowsNow({ title }: { title?: string } = {}) {
               <span className="mt-1 block text-sm text-muted">{todo}</span>
               <span className="mt-5 flex items-center gap-1.5" aria-hidden>
                 {STAGES.map((x, i) => (
-                  <span key={x.key} className={`h-1.5 flex-1 rounded-full ${i < at ? "bg-ink/80" : i === at ? "bg-lime-deep" : "bg-ink/10"}`} />
+                  <span key={x.key} className={`h-1.5 flex-1 rounded-full ${i < at ? "bg-ink/80" : i === at ? "bg-coral" : "bg-ink/10"}`} />
                 ))}
               </span>
               <span className="mt-2 flex items-center justify-between text-xs">

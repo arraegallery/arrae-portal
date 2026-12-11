@@ -188,7 +188,7 @@ function MessagesModule({ inbox }: { inbox: DashboardData["inbox"] }) {
             <span className="min-w-0 flex-1">
               <span className="flex items-baseline gap-2">
                 <span className={`truncate text-sm ${c.unread ? "font-semibold" : ""}`}>{c.name}</span>
-                {c.unread > 0 && <span className="rounded-full bg-lime px-1.5 text-[10px] font-semibold text-ink">{c.unread}</span>}
+                {c.unread > 0 && <span className="rounded-full bg-coral px-1.5 text-[10px] font-semibold text-white">{c.unread}</span>}
                 <span className="ml-auto shrink-0 text-xs text-muted">{ago(c.last.at)}</span>
               </span>
               <span className="block truncate text-xs text-muted">
@@ -287,7 +287,7 @@ function CalendarModule({ items, today, storeKey, empty }: { items: DashItem[]; 
             <button
               key={d}
               onClick={() => setDay(d)}
-              className={`flex h-9 flex-col items-center justify-start rounded-full pt-0.5 text-xs ${d === day ? "bg-ink text-white" : d === today ? "bg-lime text-ink" : "hover:bg-white"} ${out ? "opacity-40" : ""}`}
+              className={`flex h-9 flex-col items-center justify-start rounded-full pt-0.5 text-xs ${d === day ? "bg-coral text-white" : d === today ? "bg-coral/25 text-coral-deep ring-1 ring-coral/30" : "hover:bg-white"} ${out ? "opacity-40" : ""}`}
             >
               {Number(d.slice(8))}
               <span className="mt-0.5 flex gap-0.5">
