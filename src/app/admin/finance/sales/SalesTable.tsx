@@ -187,7 +187,7 @@ function SaleRow({ r, artists }: { r: SaleView; artists: { id: string; name: str
             <div className="flex flex-wrap items-end gap-2 border-t border-line pt-3">
               <label className="text-xs text-muted">
                 Artist&rsquo;s share %
-                <input value={share} onChange={(e) => setShare(e.target.value)} placeholder={r.kind === "deposit" ? "50" : "55"} className={`mt-1 block w-20 ${field}`} />
+                <input value={share} onChange={(e) => setShare(e.target.value)} placeholder={kind === "deposit" ? "50" : "55"} className={`mt-1 block w-20 ${field}`} />
               </label>
               <label className="text-xs text-muted">
                 or a fixed amount
