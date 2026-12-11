@@ -5,7 +5,7 @@ import { revalidatePath } from "next/cache";
 import { db, schema as s } from "@/db";
 import { asResult } from "@/lib/action-result";
 import { cents } from "@/lib/finance/compute";
-import { loadBalances } from "@/lib/finance/data";
+import { recordPayout } from "@/lib/finance/payouts";
 import { titleKey } from "@/lib/finance/match";
 import { syncShopifyOrders } from "@/lib/finance/sync";
 import { newId } from "@/lib/schedule";
@@ -74,33 +74,13 @@ export async function setLineAmount(lineId: string, sharePct: number | null, amo
   });
 }
 
-/** Records a payment to one artist for the ticked items. Amounts are worked out again here, never taken from the page. */
+/** Records a payment to one artist for the ticked items. */
 export async function markPaid(input: { artistId: string; keys: string[]; paidOn: string; method: string; reference: string; note: string }) {
   return asResult(async () => {
     const me = await requireOwner();
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(input.paidOn)) throw new Error("Pick the date you paid.");
-    const balance = (await loadBalances()).find((b) => b.artistId === input.artistId);
-    const picked = balance?.items.filter((i) => input.keys.includes(i.key)) ?? [];
-    if (!picked.length) throw new Error("Nothing ticked to pay (or it was already paid). Reload the page.");
-    const total = cents(picked.reduce((n, i) => n + i.amount, 0));
-    const id = newId("pay");
-    await db.insert(s.finPayouts).values({
-      id,
-      artistId: input.artistId,
-      amount: money(total),
-      paidOn: input.paidOn,
-      method: input.method.trim() || "Zelle",
-      reference: input.reference.trim() || null,
-      note: input.note.trim() || null,
-      createdBy: me,
-    });
-    for (const i of picked) {
-      const [kind, key] = [i.key.slice(0, i.key.indexOf(":")), i.key.slice(i.key.indexOf(":") + 1)];
-      if (kind === "line") await db.update(s.finLines).set({ payoutId: id, paidAmount: money(i.amount) }).where(and(eq(s.finLines.id, key), isNull(s.finLines.payoutId)));
-      else await db.update(s.finAdjustments).set({ payoutId: id }).where(and(eq(s.finAdjustments.id, key), isNull(s.finAdjustments.payoutId)));
-    }
+    const r = await recordPayout(me, input);
     done();
-    return { total, count: picked.length };
+    return { total: r.total, count: r.count };
   });
 }
 
@@ -111,6 +91,7 @@ export async function voidPayout(payoutId: string) {
     await db.update(s.finPayouts).set({ voidedAt: new Date(), voidedBy: me }).where(and(eq(s.finPayouts.id, payoutId), isNull(s.finPayouts.voidedAt)));
     await db.update(s.finLines).set({ payoutId: null, paidAmount: null }).where(eq(s.finLines.payoutId, payoutId));
     await db.update(s.finAdjustments).set({ payoutId: null }).where(eq(s.finAdjustments.payoutId, payoutId));
+    await db.update(s.finBankTxns).set({ payoutId: null }).where(eq(s.finBankTxns.payoutId, payoutId));
     done();
   });
 }
@@ -147,6 +128,59 @@ export async function saveTakeoverTerms(input: { showId: string; fee: number; de
     await db.update(s.shows).set({ opensOn: date(input.opensOn), closesOn: date(input.closesOn) }).where(eq(s.shows.id, input.showId));
     const values = { fee: money(input.fee), deposit: money(input.deposit), commissionPct: String(input.commissionPct), note: input.note.trim() || null, updatedAt: new Date() };
     await db.insert(s.finTakeoverTerms).values({ showId: input.showId, ...values }).onConflictDoUpdate({ target: s.finTakeoverTerms.showId, set: values });
+    done();
+  });
+}
+
+/** A sale that didn't go through Shopify (cash, Zelle, check, a custom piece). It lands in Sales and payouts like any other line. */
+export async function addManualSale(input: { artistId: string; title: string; price: number; date: string; method: string; kind: "sale" | "deposit"; sharePct: number | null; note: string }) {
+  return asResult(async () => {
+    await requireOwner();
+    const title = input.title.trim();
+    if (!input.artistId) throw new Error("Pick the artist.");
+    if (!title) throw new Error("Write what was sold.");
+    if (!(input.price > 0)) throw new Error("Enter the price before tax.");
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(input.date)) throw new Error("Pick the date of the sale.");
+    if (input.sharePct != null && !(input.sharePct >= 0 && input.sharePct <= 100)) throw new Error("The share must be between 0 and 100%.");
+    const orderId = newId("manual");
+    const price = money(input.price);
+    await db.insert(s.finOrders).values({
+      id: orderId,
+      name: "By hand",
+      // Noon in Miami, so the day never shifts.
+      createdAt: new Date(`${input.date}T12:00:00-05:00`),
+      source: "manual",
+      financialStatus: "PAID",
+      gateways: [input.method.trim() || "Other"],
+      subtotal: price,
+      total: price,
+    });
+    await db.insert(s.finLines).values({
+      id: `${orderId}_line`,
+      orderId,
+      title,
+      quantity: 1,
+      currentQuantity: 1,
+      netPrice: price,
+      listPrice: price,
+      kind: input.kind,
+      artistId: input.artistId,
+      matchedBy: "manual",
+      sharePct: input.sharePct == null ? null : String(input.sharePct),
+      note: input.note.trim() || null,
+    });
+    done();
+  });
+}
+
+/** Removes a sale that was added by hand (never a Shopify one). */
+export async function deleteManualSale(lineId: string) {
+  return asResult(async () => {
+    await requireOwner();
+    const [line] = await db.select({ orderId: s.finLines.orderId, payoutId: s.finLines.payoutId }).from(s.finLines).where(eq(s.finLines.id, lineId));
+    if (!line || !line.orderId.startsWith("manual_")) throw new Error("Only sales added by hand can be removed.");
+    if (line.payoutId) throw new Error("This sale is already paid. Undo the payout first.");
+    await db.delete(s.finOrders).where(eq(s.finOrders.id, line.orderId));
     done();
   });
 }

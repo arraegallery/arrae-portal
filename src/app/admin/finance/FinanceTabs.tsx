@@ -8,6 +8,8 @@ import { refreshFromShopify } from "./actions";
 const TABS = [
   { href: "/admin/finance", label: "Artist payouts" },
   { href: "/admin/finance/sales", label: "Sales" },
+  { href: "/admin/finance/bank", label: "Bank" },
+  { href: "/admin/finance/summary", label: "Money in & out" },
   { href: "/admin/finance/takeovers", label: "Takeovers" },
   { href: "/admin/finance/year", label: "Year totals (W-9)" },
 ];

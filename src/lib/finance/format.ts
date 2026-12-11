@@ -8,6 +8,7 @@ export const day = (ymd: string) => {
 };
 
 export const sourceLabel = (source: string | null, gateways: string[]) => {
+  if (source === "manual") return gateways[0] || "Other";
   const where = source === "pos" ? "In gallery" : source === "web" ? "Online" : source === "shopify_draft_order" ? "Invoice" : source || "Shopify";
   const how = gateways.includes("manual") ? " · cash/check/Zelle" : gateways.includes("paypal") ? " · PayPal" : "";
   return where + how;

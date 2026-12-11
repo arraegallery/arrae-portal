@@ -17,7 +17,7 @@ export default async function FinanceLayout({ children }: { children: React.Reac
       <section className="py-6">
         <h1 className="font-display text-4xl">Finance</h1>
         <p className="mt-1 max-w-3xl text-sm text-muted">
-          Shopify sales, what each artist is owed, and what you&rsquo;ve paid. Only owners can see this. Sales copy over from Shopify every morning, or press Refresh.
+          Shopify sales, what each artist is owed, what you&rsquo;ve paid, and the bank. Only owners can see this. Sales and bank transactions update every morning, or press Refresh.
         </p>
         <FinanceTabs lastSync={when} />
       </section>

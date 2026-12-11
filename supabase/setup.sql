@@ -668,4 +668,52 @@ ALTER TABLE "fin_adjustments" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE "fin_takeover_terms" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE "fin_match_rules" ENABLE ROW LEVEL SECURITY;
 INSERT INTO "drizzle"."__drizzle_migrations" (hash, created_at) VALUES ('a64831c613af93e7f4df22f7c356fdf0e72a0e4361203b14f014b7b5ec8175cd', 1797022706582);
+
+-- 0023_finance_bank
+CREATE TABLE "fin_bank_accounts" (
+	"id" text PRIMARY KEY NOT NULL,
+	"name" text NOT NULL,
+	"institution" text,
+	"mask" text,
+	"kind" text,
+	"source" text NOT NULL,
+	"teller_account_id" text,
+	"teller_enrollment_id" text,
+	"token_enc" text,
+	"flip_sign" boolean DEFAULT false NOT NULL,
+	"balance" numeric(12, 2),
+	"last_sync_at" timestamp with time zone,
+	"last_error" text,
+	"hidden_at" timestamp with time zone,
+	"created_at" timestamp with time zone DEFAULT now() NOT NULL
+);
+
+CREATE TABLE "fin_bank_rules" (
+	"id" text PRIMARY KEY NOT NULL,
+	"match" text NOT NULL,
+	"category" text NOT NULL,
+	"created_at" timestamp with time zone DEFAULT now() NOT NULL
+);
+
+CREATE TABLE "fin_bank_txns" (
+	"id" text PRIMARY KEY NOT NULL,
+	"account_id" text NOT NULL,
+	"posted_on" date NOT NULL,
+	"amount" numeric(12, 2) NOT NULL,
+	"description" text NOT NULL,
+	"counterparty" text,
+	"bank_category" text,
+	"status" text DEFAULT 'posted' NOT NULL,
+	"category" text,
+	"categorized_by" text,
+	"payout_id" text,
+	"note" text,
+	"created_at" timestamp with time zone DEFAULT now() NOT NULL
+);
+
+ALTER TABLE "fin_bank_txns" ADD CONSTRAINT "fin_bank_txns_account_id_fin_bank_accounts_id_fk" FOREIGN KEY ("account_id") REFERENCES "public"."fin_bank_accounts"("id") ON DELETE cascade ON UPDATE no action;
+ALTER TABLE "fin_bank_accounts" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "fin_bank_txns" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "fin_bank_rules" ENABLE ROW LEVEL SECURITY;
+INSERT INTO "drizzle"."__drizzle_migrations" (hash, created_at) VALUES ('52e8e2df8ad4eb79eeb2453a4a582185ee311cf21770017d8bb8781f9d202ca3', 1797024155746);
 COMMIT;

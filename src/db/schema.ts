@@ -700,3 +700,58 @@ export const finMatchRules = pgTable("fin_match_rules", {
   kind: text("kind").default("sale").notNull(),
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
 });
+
+/** A bank or card account whose transactions ARRAE sorts into categories. Linked through Teller, or filled by statement uploads. */
+export const finBankAccounts = pgTable("fin_bank_accounts", {
+  id: text("id").primaryKey(),
+  name: text("name").notNull(),
+  institution: text("institution"),
+  /** last 4 digits */
+  mask: text("mask"),
+  /** checking, savings, credit_card, … */
+  kind: text("kind"),
+  /** teller · upload */
+  source: text("source").notNull(),
+  tellerAccountId: text("teller_account_id"),
+  tellerEnrollmentId: text("teller_enrollment_id"),
+  /** The Teller access token, encrypted (AES-GCM). Useless without ARRAE's Teller certificate. */
+  tokenEnc: text("token_enc"),
+  /** Turn on if deposits show as money out (some banks/cards report signs the other way). */
+  flipSign: boolean("flip_sign").default(false).notNull(),
+  balance: numeric("balance", { precision: 12, scale: 2 }),
+  lastSyncAt: timestamp("last_sync_at", { withTimezone: true }),
+  lastError: text("last_error"),
+  hiddenAt: timestamp("hidden_at", { withTimezone: true }),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+});
+
+/** One bank or card transaction. amount: + money in, − money out. */
+export const finBankTxns = pgTable("fin_bank_txns", {
+  /** Teller's transaction id, or "csv_<hash>" for an uploaded statement line. */
+  id: text("id").primaryKey(),
+  accountId: text("account_id")
+    .notNull()
+    .references(() => finBankAccounts.id, { onDelete: "cascade" }),
+  postedOn: date("posted_on").notNull(),
+  amount: numeric("amount", { precision: 12, scale: 2 }).notNull(),
+  description: text("description").notNull(),
+  counterparty: text("counterparty"),
+  bankCategory: text("bank_category"),
+  /** posted · pending */
+  status: text("status").default("posted").notNull(),
+  category: text("category"),
+  /** rule · auto · manual */
+  categorizedBy: text("categorized_by"),
+  /** The artist payout this debit paid. */
+  payoutId: text("payout_id"),
+  note: text("note"),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+});
+
+/** "When the description contains X, the category is Y." */
+export const finBankRules = pgTable("fin_bank_rules", {
+  id: text("id").primaryKey(),
+  match: text("match").notNull(),
+  category: text("category").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+});
