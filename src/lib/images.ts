@@ -1,5 +1,6 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { supabaseAdmin, supabaseConfigured } from "./supabase/server";
+import { fileStore } from "./object-store";
 
 export const IMAGE_BUCKET = "artworks";
 
@@ -45,7 +46,7 @@ export async function signedImageUrls(paths: (string | null)[]): Promise<(string
 /** A real Supabase signed link, made now. A failure is retried once. */
 export async function freshStorageLink(path: string, seconds: number): Promise<string | null> {
   for (let attempt = 0; attempt < 2; attempt++) {
-    const r = await supabaseAdmin().storage.from(IMAGE_BUCKET).createSignedUrl(path, seconds);
+    const r = await fileStore().createSignedUrl(path, seconds);
     if (r.data?.signedUrl) return r.data.signedUrl;
     console.error(`image link for ${path} failed (attempt ${attempt + 1}):`, r.error?.message);
   }

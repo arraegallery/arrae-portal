@@ -4,6 +4,7 @@ import { IMAGE_BUCKET } from "./images";
 import { supabaseAdmin } from "./supabase/server";
 import { AGREEMENT_TITLE } from "./agreement-text";
 import { DOC_KINDS, MAX_DOC_BYTES, type DocKind, type DocRow } from "./document-kinds";
+import { fileStore } from "./object-store";
 
 /** Server-only helpers for the document center. Callers check who may see or change what. */
 
@@ -19,7 +20,7 @@ const safeName = (n: string) =>
 export async function createDocumentSlot(artistId: string, fileName: string, size: number) {
   if (size > MAX_DOC_BYTES) throw new Error("That file is over 25 MB. Please send a smaller copy.");
   const path = `documents/${artistId}/${rand()}-${safeName(fileName)}`;
-  const { data, error } = await supabaseAdmin().storage.from(IMAGE_BUCKET).createSignedUploadUrl(path);
+  const { data, error } = await fileStore().createSignedUploadUrl(path);
   if (error) throw new Error(`Couldn't prepare the upload: ${error.message}`);
   return { path: data.path, token: data.token };
 }
@@ -64,7 +65,7 @@ export async function saveDocument(input: {
 
 export async function deleteDocumentRow(id: string) {
   const [row] = await db.delete(s.documents).where(eq(s.documents.id, id)).returning();
-  if (row) await supabaseAdmin().storage.from(IMAGE_BUCKET).remove([row.storagePath]).catch(() => undefined);
+  if (row) await fileStore().remove([row.storagePath]).catch(() => undefined);
   return row;
 }
 

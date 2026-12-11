@@ -6,6 +6,7 @@ import { renderAgreementPdf } from "@/lib/agreement";
 import { IMAGE_BUCKET } from "@/lib/images";
 import { supabaseAdmin } from "@/lib/supabase/server";
 import { teamRoleFor } from "@/lib/team";
+import { fileStore } from "@/lib/object-store";
 
 export const dynamic = "force-dynamic";
 
@@ -26,7 +27,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
   // Serve the stored copy; rebuild it from the saved record if storage didn't have it.
   let bytes: Uint8Array | null = null;
   if (a.pdfPath) {
-    const { data } = await supabaseAdmin().storage.from(IMAGE_BUCKET).download(a.pdfPath);
+    const { data } = await fileStore().download(a.pdfPath);
     if (data) bytes = new Uint8Array(await data.arrayBuffer());
   }
   bytes ??= await renderAgreementPdf(a);

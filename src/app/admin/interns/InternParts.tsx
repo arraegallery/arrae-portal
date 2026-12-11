@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
+import { uploadToSlot } from "@/lib/upload-slot";
 import { SignaturePad } from "@/components/SignaturePad";
 import { COURSES, CREDIT_OPTIONS, semesterPresets, wordCount } from "@/lib/intern-kinds";
 import type { Progress, R } from "@/lib/intern-types";
@@ -61,9 +62,7 @@ function Msg({ error, done }: { error: string | null; done: string | null }) {
 }
 
 async function uploadTo(slot: { path: string; token: string }, file: File) {
-  const { createClient } = await import("@supabase/supabase-js");
-  const supabase = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!);
-  const r = await supabase.storage.from("artworks").uploadToSignedUrl(slot.path, slot.token, file, { contentType: file.type || "application/pdf" });
+  const r = await uploadToSlot(slot.path, slot.token, file, file.type || "application/pdf");
   if (r.error) throw new Error(`The file didn't upload: ${r.error.message}`);
 }
 

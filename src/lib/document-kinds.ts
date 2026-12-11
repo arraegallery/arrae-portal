@@ -29,8 +29,7 @@ export type DocRow = {
 
 /** Uploads one file straight to storage into a signed slot from the server. */
 export async function uploadDocumentFile(file: File, slot: { path: string; token: string }) {
-  const { createClient } = await import("@supabase/supabase-js");
-  const supabase = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!);
-  const r = await supabase.storage.from("artworks").uploadToSignedUrl(slot.path, slot.token, file, { contentType: file.type || "application/octet-stream" });
+  const { uploadToSlot } = await import("./upload-slot");
+  const r = await uploadToSlot(slot.path, slot.token, file, file.type || "application/octet-stream");
   if (r.error) throw new Error(`The file didn't upload: ${r.error.message}`);
 }

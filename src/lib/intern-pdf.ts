@@ -8,6 +8,7 @@ import { COURSES } from "./intern-kinds";
 import { dayShort, getSupervisor, hoursProgress, internName, weekOf, type Internship, type Supervisor } from "./interns";
 import { supabaseAdmin } from "./supabase/server";
 import { clock, hoursLabel } from "./schedule";
+import { fileStore } from "./object-store";
 
 /**
  * FIU's own fillable internship contract (Department of Art + Art History, "Updated 07/2026"),
@@ -19,7 +20,7 @@ const TEMPLATE_KEY = "intern_fiu_template"; // app_settings: storage path of a n
 async function templateBytes(): Promise<Uint8Array> {
   const [row] = await db.select().from(s.appSettings).where(eq(s.appSettings.key, TEMPLATE_KEY));
   if (row?.value) {
-    const { data } = await supabaseAdmin().storage.from(IMAGE_BUCKET).download(row.value);
+    const { data } = await fileStore().download(row.value);
     if (data) return new Uint8Array(await data.arrayBuffer());
   }
   return readFile(path.join(process.cwd(), "src/lib/fiu/fiu-internship-contract.pdf"));
@@ -261,7 +262,7 @@ export async function contractPdf(i: Internship, copy: "owner" | "intern") {
 }
 
 async function download(p: string) {
-  const { data } = await supabaseAdmin().storage.from(IMAGE_BUCKET).download(p);
+  const { data } = await fileStore().download(p);
   return data ? new Uint8Array(await data.arrayBuffer()) : null;
 }
 

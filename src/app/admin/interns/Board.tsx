@@ -5,6 +5,7 @@ import { useEffect, useState, useTransition } from "react";
 import { CARD_STATUSES, type CardStatus } from "@/lib/intern-kinds";
 import type { BoardCard, R } from "@/lib/intern-types";
 import { addCardFile, addComment, deleteCard, deleteCardFile, moveCard, prepareCardUpload, saveCard, setWorkSample, toggleChecklistItem } from "./actions";
+import { uploadToSlot } from "@/lib/upload-slot";
 
 type Role = "owner" | "manager" | "intern";
 
@@ -231,9 +232,7 @@ function CardPanel({ internshipId, card, role, me, today, onClose }: { internshi
     try {
       const slot = await prepareCardUpload(card.id, file.name, file.size);
       if (!slot.ok) throw new Error(slot.error);
-      const { createClient } = await import("@supabase/supabase-js");
-      const supabase = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!);
-      const r = await supabase.storage.from("artworks").uploadToSignedUrl(slot.value.path, slot.value.token, file, { contentType: file.type || "application/octet-stream" });
+      const r = await uploadToSlot(slot.value.path, slot.value.token, file, file.type || "application/octet-stream");
       if (r.error) throw new Error(`The file didn't upload: ${r.error.message}`);
       run(() => addCardFile(card.id, { path: slot.value.path, fileName: file.name, contentType: file.type || null, sizeBytes: file.size }));
     } catch (e) {

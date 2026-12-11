@@ -66,6 +66,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
                     { href: "/admin/agreements", label: "Agreements", hint: "template & signing" },
                     { href: "/admin/documents", label: "Documents" },
                     { href: "/admin/shopify", label: "Shopify" },
+                    { href: "/admin/storage", label: "File storage", hint: "Supabase & Cloudflare" },
                     { href: "/admin/team", label: "Team", divider: true },
                   ]}
                 />

@@ -10,6 +10,7 @@ import { IMAGE_BUCKET } from "@/lib/images";
 import { arraeRecipients, notifyEmail, portalUrl } from "@/lib/notify";
 import { readOnboarding } from "@/lib/onboarding";
 import { supabaseAdmin } from "@/lib/supabase/server";
+import { fileStore } from "@/lib/object-store";
 
 /** The artist signs their agreement. Saves the signature and a signed PDF with a signing log. */
 export async function signAgreement(input: { id: string; name: string; signature: string; consent: boolean }) {
@@ -38,7 +39,7 @@ export async function signAgreement(input: { id: string; name: string; signature
 
   const pdf = await renderAgreementPdf(row);
   const path = `agreements/${row.artistId}/${row.id}.pdf`;
-  const { error } = await supabaseAdmin().storage.from(IMAGE_BUCKET).upload(path, pdf, { contentType: "application/pdf", upsert: true });
+  const { error } = await fileStore().upload(path, pdf, { contentType: "application/pdf", upsert: true });
   if (!error) await db.update(s.agreements).set({ pdfPath: path }).where(eq(s.agreements.id, row.id));
 
   const [artist] = await db.select().from(s.artists).where(eq(s.artists.id, row.artistId));
