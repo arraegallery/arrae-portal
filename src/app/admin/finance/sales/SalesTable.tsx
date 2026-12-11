@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { day, sourceLabel, usd } from "@/lib/finance/format";
-import { setLineAmount, setLineMatch } from "../actions";
+import { deleteManualSale, setLineAmount, setLineMatch } from "../actions";
 
 export type SaleView = {
   id: string;
@@ -97,6 +97,15 @@ function SaleRow({ r, artists }: { r: SaleView; artists: { id: string; name: str
     router.refresh();
   }
 
+  async function remove() {
+    if (!confirm(`Remove "${r.title}"? This only removes it from the portal.`)) return;
+    setBusy(true);
+    const res = await deleteManualSale(r.id);
+    setBusy(false);
+    if (!res.ok) return setMsg(res.error);
+    router.refresh();
+  }
+
   const suggested = !r.artistId && r.suggestedArtistId ? artists.find((a) => a.id === r.suggestedArtistId)?.name : null;
 
   return (
@@ -114,7 +123,7 @@ function SaleRow({ r, artists }: { r: SaleView; artists: { id: string; name: str
           {r.currentQuantity < r.quantity && <span className="ml-1 text-xs text-rose-700">({r.quantity - r.currentQuantity} refunded)</span>}
           {r.cancelled && <span className="ml-1 text-xs text-rose-700">(order cancelled)</span>}
           <span className="block text-xs text-muted">
-            {r.vendor ? `Vendor: ${r.vendor}` : "No vendor on Shopify"}
+            {r.source === "manual" ? (r.note ?? "Added by hand") : r.vendor ? `Vendor: ${r.vendor}` : "No vendor on Shopify"}
             {r.workTitle && r.workTitle !== r.title ? ` · Work: ${r.workTitle}` : ""}
           </span>
         </div>
@@ -194,6 +203,11 @@ function SaleRow({ r, artists }: { r: SaleView; artists: { id: string; name: str
             </div>
           )}
           <p className="text-xs text-muted">Leave share and amount empty to use the usual rule (55%, 50% of a deposit, or the takeover terms).</p>
+          {r.source === "manual" && (
+            <button onClick={remove} disabled={busy} className="text-xs text-rose-700 underline disabled:opacity-40">
+              Remove this sale (added by hand)
+            </button>
+          )}
         </div>
       )}
       {msg && <p className={`mt-2 text-xs ${msg.startsWith("Saved") ? "text-emerald-700" : "text-rose-700"}`}>{msg}</p>}

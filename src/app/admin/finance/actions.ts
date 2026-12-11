@@ -131,3 +131,56 @@ export async function saveTakeoverTerms(input: { showId: string; fee: number; de
     done();
   });
 }
+
+/** A sale that didn't go through Shopify (cash, Zelle, check, a custom piece). It lands in Sales and payouts like any other line. */
+export async function addManualSale(input: { artistId: string; title: string; price: number; date: string; method: string; kind: "sale" | "deposit"; sharePct: number | null; note: string }) {
+  return asResult(async () => {
+    await requireOwner();
+    const title = input.title.trim();
+    if (!input.artistId) throw new Error("Pick the artist.");
+    if (!title) throw new Error("Write what was sold.");
+    if (!(input.price > 0)) throw new Error("Enter the price before tax.");
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(input.date)) throw new Error("Pick the date of the sale.");
+    if (input.sharePct != null && !(input.sharePct >= 0 && input.sharePct <= 100)) throw new Error("The share must be between 0 and 100%.");
+    const orderId = newId("manual");
+    const price = money(input.price);
+    await db.insert(s.finOrders).values({
+      id: orderId,
+      name: "By hand",
+      // Noon in Miami, so the day never shifts.
+      createdAt: new Date(`${input.date}T12:00:00-05:00`),
+      source: "manual",
+      financialStatus: "PAID",
+      gateways: [input.method.trim() || "Other"],
+      subtotal: price,
+      total: price,
+    });
+    await db.insert(s.finLines).values({
+      id: `${orderId}_line`,
+      orderId,
+      title,
+      quantity: 1,
+      currentQuantity: 1,
+      netPrice: price,
+      listPrice: price,
+      kind: input.kind,
+      artistId: input.artistId,
+      matchedBy: "manual",
+      sharePct: input.sharePct == null ? null : String(input.sharePct),
+      note: input.note.trim() || null,
+    });
+    done();
+  });
+}
+
+/** Removes a sale that was added by hand (never a Shopify one). */
+export async function deleteManualSale(lineId: string) {
+  return asResult(async () => {
+    await requireOwner();
+    const [line] = await db.select({ orderId: s.finLines.orderId, payoutId: s.finLines.payoutId }).from(s.finLines).where(eq(s.finLines.id, lineId));
+    if (!line || !line.orderId.startsWith("manual_")) throw new Error("Only sales added by hand can be removed.");
+    if (line.payoutId) throw new Error("This sale is already paid. Undo the payout first.");
+    await db.delete(s.finOrders).where(eq(s.finOrders.id, line.orderId));
+    done();
+  });
+}

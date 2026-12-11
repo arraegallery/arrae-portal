@@ -2,6 +2,7 @@ import Link from "next/link";
 import { localDay } from "@/lib/finance/compute";
 import { loadSales } from "@/lib/finance/data";
 import { usd } from "@/lib/finance/format";
+import { AddSale } from "./AddSale";
 import { SalesTable, type SaleView } from "./SalesTable";
 
 const FILTERS = [
@@ -48,6 +49,7 @@ export default async function FinanceSalesPage({ searchParams }: { searchParams:
 
   return (
     <div className="space-y-4">
+      <AddSale artists={artists} />
       <div className="flex flex-wrap items-center gap-2">
         {FILTERS.map((f) => (
           <Link
