@@ -27,7 +27,7 @@ export async function teamRoleFor(email: string | null | undefined): Promise<Tea
 
 /** The signed-in ARRAE team member (owner or staff), or a trip to the login page. */
 export async function requireTeam(): Promise<{ email: string; role: TeamRole }> {
-  if (devBypass()) return { email: "dev@localhost", role: process.env.DEV_TEAM_ROLE === "staff" ? "staff" : "owner" };
+  if (devBypass()) return { email: process.env.DEV_TEAM_EMAIL || "dev@localhost", role: process.env.DEV_TEAM_ROLE === "staff" ? "staff" : "owner" };
   if (!supabaseConfigured) redirect("/login?error=setup");
   const supabase = await supabaseForRequest();
   const { data } = await supabase.auth.getUser();

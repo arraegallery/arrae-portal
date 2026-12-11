@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { requireAssistant } from "@/lib/schedule";
 import { callName } from "@/lib/schedule-kinds";
 import { teamRoleFor } from "@/lib/team";
+import { myInternship } from "@/lib/interns";
 import { supabaseForRequest } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
@@ -19,6 +20,7 @@ async function signOut() {
 export default async function ScheduleLayout({ children }: { children: React.ReactNode }) {
   const { assistant, owner, email } = await requireAssistant();
   const team = owner || !!(await teamRoleFor(email));
+  const internship = !owner && team ? await myInternship(email) : null;
   return (
     <div className="min-h-screen">
       <header className="sticky top-0 z-30 border-b border-line bg-paper/95 backdrop-blur">
@@ -44,6 +46,11 @@ export default async function ScheduleLayout({ children }: { children: React.Rea
             )}
             {team && !owner && (
               <>
+                {internship && (
+                  <Link href="/admin/internship" className="rounded-md px-2 py-1 hover:bg-white">
+                    My internship
+                  </Link>
+                )}
                 <Link href="/admin/artists" className="rounded-md px-2 py-1 hover:bg-white">
                   Artists
                 </Link>

@@ -456,6 +456,7 @@ export const hourLogs = pgTable("hour_logs", {
   endTime: text("end_time").notNull(),
   minutes: integer("minutes").notNull(),
   note: text("note"),
+  cardId: text("card_id"), // interns: the board card this work was for
   loggedBy: text("logged_by").notNull(),
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
@@ -471,4 +472,110 @@ export const scheduleConfirmations = pgTable(
     confirmedAt: timestamp("confirmed_at", { withTimezone: true }),
   },
   (t) => [primaryKey({ columns: [t.email, t.month] })],
+);
+
+/**
+ * One intern for one semester. FIU interns (school = "fiu") also get FIU's contract,
+ * filled in from these fields, and the end-of-semester packet FIU grades.
+ */
+export const internships = pgTable("internships", {
+  id: text("id").primaryKey(),
+  email: text("email").notNull(), // the intern's portal sign-in (a team member)
+  name: text("name").notNull(),
+  school: text("school"), // "fiu" or null (no school paperwork)
+  semester: text("semester").notNull(), // e.g. "Spring 2027"
+  startDate: date("start_date").notNull(),
+  endDate: date("end_date").notNull(),
+  requiredHours: real("required_hours").notNull(),
+  managerEmail: text("manager_email"), // a team member who helps oversee deliverables
+  duties: text("duties"), // the semester duties, one per line
+  // From the intern (FIU contract)
+  pantherId: text("panther_id"),
+  studentEmail: text("student_email"),
+  phone: text("phone"),
+  course: text("course"), // ARH4941 | ART4941 | PGY4940 | ARH5940 | ART5940
+  credits: integer("credits"), // 0 | 3 | 6
+  detailsAt: timestamp("details_at", { withTimezone: true }),
+  studentSignature: text("student_signature"), // PNG data URL
+  studentSignedAt: timestamp("student_signed_at", { withTimezone: true }),
+  supervisorSignature: text("supervisor_signature"),
+  supervisorSignedAt: timestamp("supervisor_signed_at", { withTimezone: true }),
+  supervisorSignedBy: text("supervisor_signed_by"),
+  fiuSignedPath: text("fiu_signed_path"), // the fully signed contract FIU sent back (storage path)
+  fiuSignedAt: timestamp("fiu_signed_at", { withTimezone: true }),
+  // End of semester
+  finalReport: text("final_report"),
+  finalReportAt: timestamp("final_report_at", { withTimezone: true }), // when the intern marked it finished
+  evaluation: text("evaluation"), // owner only
+  evaluationSignature: text("evaluation_signature"),
+  evaluationSignedAt: timestamp("evaluation_signed_at", { withTimezone: true }),
+  welcomeSentAt: timestamp("welcome_sent_at", { withTimezone: true }),
+  behindAlertAt: date("behind_alert_at"),
+  endedAt: timestamp("ended_at", { withTimezone: true }),
+  createdBy: text("created_by"),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+});
+
+/** A task or project on an intern's board. */
+export const internCards = pgTable("intern_cards", {
+  id: text("id").primaryKey(),
+  internshipId: text("internship_id")
+    .notNull()
+    .references(() => internships.id, { onDelete: "cascade" }),
+  title: text("title").notNull(),
+  description: text("description"),
+  status: text("status").notNull().default("todo"), // todo | doing | review | done
+  dueDate: date("due_date"),
+  checklist: jsonb("checklist").$type<{ text: string; done: boolean }[]>().notNull().default([]),
+  sort: integer("sort").notNull().default(0),
+  createdBy: text("created_by").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+  submittedAt: timestamp("submitted_at", { withTimezone: true }),
+  doneAt: timestamp("done_at", { withTimezone: true }),
+  // Reminder emails already sent, so the daily job never repeats one
+  remindedSoonAt: timestamp("reminded_soon_at", { withTimezone: true }),
+  remindedDueAt: timestamp("reminded_due_at", { withTimezone: true }),
+  remindedLateAt: timestamp("reminded_late_at", { withTimezone: true }),
+});
+
+/** A file or link on a card. Starred ones are the "examples of work" in the FIU packet. */
+export const internFiles = pgTable("intern_files", {
+  id: text("id").primaryKey(),
+  internshipId: text("internship_id")
+    .notNull()
+    .references(() => internships.id, { onDelete: "cascade" }),
+  cardId: text("card_id").references(() => internCards.id, { onDelete: "cascade" }),
+  storagePath: text("storage_path"),
+  url: text("url"),
+  fileName: text("file_name").notNull(),
+  contentType: text("content_type"),
+  sizeBytes: integer("size_bytes"),
+  workSample: boolean("work_sample").notNull().default(false),
+  uploadedBy: text("uploaded_by").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+});
+
+export const internComments = pgTable("intern_comments", {
+  id: text("id").primaryKey(),
+  cardId: text("card_id")
+    .notNull()
+    .references(() => internCards.id, { onDelete: "cascade" }),
+  author: text("author").notNull(),
+  body: text("body").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+});
+
+/** The intern's weekly reflection (the FIU journal), one per week starting Monday. */
+export const internJournal = pgTable(
+  "intern_journal",
+  {
+    internshipId: text("internship_id")
+      .notNull()
+      .references(() => internships.id, { onDelete: "cascade" }),
+    weekStart: date("week_start").notNull(),
+    body: text("body").notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.internshipId, t.weekStart] })],
 );

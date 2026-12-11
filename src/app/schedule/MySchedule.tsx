@@ -52,6 +52,7 @@ export function MySchedule({
   needHours,
   toConfirm,
   focus,
+  internCards = null,
 }: {
   today: string;
   email: string;
@@ -66,6 +67,8 @@ export function MySchedule({
   needHours: CalShift[];
   toConfirm: string[];
   focus: { confirm: string | null; swap: string | null; log: string | null };
+  /** Interns: their open board cards, so an hours entry can say which task it was for. */
+  internCards?: { id: string; title: string }[] | null;
 }) {
   const [open, setOpen] = useState<CalShift | null>(null);
   const [logging, setLogging] = useState<CalShift | "extra" | null>(null);
@@ -283,7 +286,7 @@ export function MySchedule({
         </Modal>
       )}
       {swapping && <SwapForm shift={swapping} onClose={() => setSwapping(null)} />}
-      {logging && <LogForm shift={logging === "extra" ? null : logging} today={today} onClose={() => setLogging(null)} />}
+      {logging && <LogForm shift={logging === "extra" ? null : logging} today={today} internCards={internCards} onClose={() => setLogging(null)} />}
     </main>
   );
 }
@@ -323,8 +326,9 @@ function SwapForm({ shift, onClose }: { shift: Upcoming; onClose: () => void }) 
   );
 }
 
-function LogForm({ shift, today, onClose }: { shift: CalShift | null; today: string; onClose: () => void }) {
-  const [v, setV] = useState({ date: shift?.date ?? today, startTime: shift?.startTime ?? "12:30", endTime: shift?.endTime ?? "18:00", note: "" });
+function LogForm({ shift, today, onClose, internCards }: { shift: CalShift | null; today: string; onClose: () => void; internCards: { id: string; title: string }[] | null }) {
+  const [v, setV] = useState({ date: shift?.date ?? today, startTime: shift?.startTime ?? "12:30", endTime: shift?.endTime ?? "18:00", note: "", cardId: "" });
+  const intern = !!internCards;
   const { pending, msg, run } = useRun();
   const total = Math.max(0, mins(v.endTime) - mins(v.startTime)) / 60;
   return (
@@ -352,16 +356,33 @@ function LogForm({ shift, today, onClose }: { shift: CalShift | null; today: str
           <input type="time" value={v.endTime} onChange={(e) => setV({ ...v, endTime: e.target.value })} className={input} />
         </label>
         <label className="col-span-2 text-xs text-muted">
-          Note (optional)
-          <input value={v.note} onChange={(e) => setV({ ...v, note: e.target.value })} placeholder={shift ? "e.g. Stayed late to close up after the opening" : "What you worked on"} className={input} />
+          {intern ? "What I did (this goes in your journal)" : "Note (optional)"}
+          {intern ? (
+            <textarea value={v.note} onChange={(e) => setV({ ...v, note: e.target.value })} rows={2} placeholder="e.g. Checked in 6 drop-offs, wrote labels for the north wall, greeted visitors" className={input} />
+          ) : (
+            <input value={v.note} onChange={(e) => setV({ ...v, note: e.target.value })} placeholder={shift ? "e.g. Stayed late to close up after the opening" : "What you worked on"} className={input} />
+          )}
         </label>
+        {intern && internCards!.length > 0 && (
+          <label className="col-span-2 text-xs text-muted">
+            Board card you worked on (optional)
+            <select value={v.cardId} onChange={(e) => setV({ ...v, cardId: e.target.value })} className={input}>
+              <option value="">None</option>
+              {internCards!.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.title}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
       </div>
       <p className="mt-3 text-sm">
         Total: <strong>{Math.round(total * 100) / 100} hours</strong>
       </p>
       <Note msg={msg} />
       <div className="mt-5 flex gap-2">
-        <button disabled={pending} onClick={() => run(async () => await saveHours({ shiftId: shift?.id ?? null, ...v }), onClose)} className="rounded-md bg-ink px-4 py-2 text-sm text-white disabled:opacity-40">
+        <button onClick={() => run(async () => await saveHours({ shiftId: shift?.id ?? null, ...v, cardId: v.cardId || null }), onClose)} disabled={pending || (intern && !v.note.trim())} className="rounded-md bg-ink px-4 py-2 text-sm text-white disabled:opacity-40">
           {pending ? "Saving…" : "Save hours"}
         </button>
         <button onClick={onClose} className="rounded-md bg-white px-4 py-2 text-sm ring-1 ring-line">

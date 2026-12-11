@@ -1,10 +1,11 @@
-import { and, eq, gte, inArray } from "drizzle-orm";
+import { and, eq, gte, inArray, ne } from "drizzle-orm";
 import { db, schema as s } from "@/db";
 import { portalUrl } from "@/lib/notify";
 import { addDays, canStillSwap, galleryNow, nextMonth, requireAssistant, swapCutoffHours } from "@/lib/schedule";
 import { calendarEvents, calendarShifts } from "@/lib/schedule-data";
 import { callName, shiftEnds } from "@/lib/schedule-kinds";
 import { MySchedule } from "./MySchedule";
+import { myInternship } from "@/lib/interns";
 
 export const metadata = { title: "My schedule · ARRAE" };
 
@@ -54,8 +55,17 @@ export default async function SchedulePage({ searchParams }: { searchParams: Pro
   // Shifts nobody has yet, which anyone on the team can pick up.
   const openShifts = shifts.filter((sh) => !sh.assistantEmail && `${sh.date}T${sh.startTime}` > now.stamp).slice(0, 15);
 
+  const internship = assistant ? await myInternship(email) : null;
+  const internCards = internship
+    ? await db
+        .select({ id: s.internCards.id, title: s.internCards.title })
+        .from(s.internCards)
+        .where(and(eq(s.internCards.internshipId, internship.id), ne(s.internCards.status, "done")))
+    : null;
+
   return (
     <MySchedule
+      internCards={internCards}
       openShifts={openShifts}
       today={today}
       email={email}

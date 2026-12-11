@@ -5,6 +5,7 @@ import { SearchBox } from "@/components/SearchBox";
 import { ImageRefresher } from "@/components/ImageRefresher";
 import { NavMenu, NavTop } from "@/components/NavMenu";
 import { assistantFor } from "@/lib/schedule";
+import { managesAnyIntern, myInternship } from "@/lib/interns";
 
 export const dynamic = "force-dynamic";
 
@@ -14,6 +15,8 @@ export default async function AdminLayout({ children }: { children: React.ReactN
   const unread = await getUnreadCount();
   const fresh = owner ? await getNewSubmissionCount(email) : 0;
   const onSchedule = !owner && !!(await assistantFor(email));
+  const internship = owner ? null : await myInternship(email);
+  const manager = !owner && (await managesAnyIntern(email));
   return (
     <div className="min-h-screen">
       <ImageRefresher />
@@ -52,6 +55,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
                     { href: "/admin/calendar", label: "Calendar", hint: "shows & events" },
                     { href: "/admin/schedule", label: "Team schedule", hint: "Gallery Assistant shifts" },
                     { href: "/admin/schedule/hours", label: "Hours report" },
+                    { href: "/admin/interns", label: "Interns", hint: "boards, hours & FIU paperwork" },
                     { href: "/admin/logistics", label: "Check-in", hint: "drop-off & pick-up times" },
                   ]}
                 />
@@ -68,6 +72,8 @@ export default async function AdminLayout({ children }: { children: React.ReactN
               </>
             ) : (
               <>
+                {internship && <NavTop href="/admin/internship">My internship</NavTop>}
+                {manager && <NavTop href="/admin/interns">Interns</NavTop>}
                 <NavTop href="/admin/artists">Artists</NavTop>
                 <NavTop href="/admin/inbox" badge={unread}>
                   Inbox
