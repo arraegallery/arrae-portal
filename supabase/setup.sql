@@ -585,7 +585,6 @@ CREATE TABLE "fin_adjustments" (
 	"payout_id" text,
 	"deleted_at" timestamp with time zone
 );
-
 CREATE TABLE "fin_lines" (
 	"id" text PRIMARY KEY NOT NULL,
 	"order_id" text NOT NULL,
@@ -607,14 +606,12 @@ CREATE TABLE "fin_lines" (
 	"payout_id" text,
 	"paid_amount" numeric(12, 2)
 );
-
 CREATE TABLE "fin_match_rules" (
 	"key" text PRIMARY KEY NOT NULL,
 	"artist_id" text,
 	"kind" text DEFAULT 'sale' NOT NULL,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL
 );
-
 CREATE TABLE "fin_orders" (
 	"id" text PRIMARY KEY NOT NULL,
 	"name" text NOT NULL,
@@ -630,7 +627,6 @@ CREATE TABLE "fin_orders" (
 	"cancelled_at" timestamp with time zone,
 	"synced_at" timestamp with time zone DEFAULT now() NOT NULL
 );
-
 CREATE TABLE "fin_payouts" (
 	"id" text PRIMARY KEY NOT NULL,
 	"artist_id" text NOT NULL,
@@ -644,7 +640,6 @@ CREATE TABLE "fin_payouts" (
 	"voided_at" timestamp with time zone,
 	"voided_by" text
 );
-
 CREATE TABLE "fin_takeover_terms" (
 	"show_id" text PRIMARY KEY NOT NULL,
 	"fee" numeric(12, 2) DEFAULT '0' NOT NULL,
@@ -653,7 +648,6 @@ CREATE TABLE "fin_takeover_terms" (
 	"note" text,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL
 );
-
 ALTER TABLE "fin_adjustments" ADD CONSTRAINT "fin_adjustments_artist_id_artists_id_fk" FOREIGN KEY ("artist_id") REFERENCES "public"."artists"("id") ON DELETE cascade ON UPDATE no action;
 ALTER TABLE "fin_lines" ADD CONSTRAINT "fin_lines_order_id_fin_orders_id_fk" FOREIGN KEY ("order_id") REFERENCES "public"."fin_orders"("id") ON DELETE cascade ON UPDATE no action;
 ALTER TABLE "fin_lines" ADD CONSTRAINT "fin_lines_artist_id_artists_id_fk" FOREIGN KEY ("artist_id") REFERENCES "public"."artists"("id") ON DELETE set null ON UPDATE no action;
@@ -687,14 +681,12 @@ CREATE TABLE "fin_bank_accounts" (
 	"hidden_at" timestamp with time zone,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL
 );
-
 CREATE TABLE "fin_bank_rules" (
 	"id" text PRIMARY KEY NOT NULL,
 	"match" text NOT NULL,
 	"category" text NOT NULL,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL
 );
-
 CREATE TABLE "fin_bank_txns" (
 	"id" text PRIMARY KEY NOT NULL,
 	"account_id" text NOT NULL,
@@ -710,10 +702,18 @@ CREATE TABLE "fin_bank_txns" (
 	"note" text,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL
 );
-
 ALTER TABLE "fin_bank_txns" ADD CONSTRAINT "fin_bank_txns_account_id_fin_bank_accounts_id_fk" FOREIGN KEY ("account_id") REFERENCES "public"."fin_bank_accounts"("id") ON DELETE cascade ON UPDATE no action;
 ALTER TABLE "fin_bank_accounts" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE "fin_bank_txns" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE "fin_bank_rules" ENABLE ROW LEVEL SECURITY;
 INSERT INTO "drizzle"."__drizzle_migrations" (hash, created_at) VALUES ('52e8e2df8ad4eb79eeb2453a4a582185ee311cf21770017d8bb8781f9d202ca3', 1797024155746);
+
+-- 0024_intern_contract_plan
+ALTER TABLE "intern_cards" ADD COLUMN "plan_key" text;
+ALTER TABLE "internships" ADD COLUMN "plan" jsonb DEFAULT '[]'::jsonb NOT NULL;
+ALTER TABLE "internships" ADD COLUMN "own_contract_path" text;
+ALTER TABLE "internships" ADD COLUMN "own_contract_name" text;
+ALTER TABLE "internships" ADD COLUMN "own_contract_at" timestamp with time zone;
+ALTER TABLE "internships" ADD COLUMN "own_contract_note" text;
+INSERT INTO "drizzle"."__drizzle_migrations" (hash, created_at) VALUES ('9804052fb93a20031342f8cca8b9abfd9874fcc3678feb089e247e36265dee86', 1797085040025);
 COMMIT;
