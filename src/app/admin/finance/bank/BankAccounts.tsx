@@ -4,7 +4,7 @@ import Script from "next/script";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import { usd } from "@/lib/finance/format";
-import { addUploadAccount, connectTeller, flipAccountSigns, hideAccount, refreshBanks, uploadStatement } from "./actions";
+import { addUploadAccount, checkTellerSetup, connectTeller, flipAccountSigns, hideAccount, refreshBanks, uploadStatement } from "./actions";
 
 type Account = {
   id: string;
@@ -34,10 +34,16 @@ export function BankAccounts({ accounts, teller, tellerMissing }: { accounts: Ac
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [newName, setNewName] = useState("");
+  const [script, setScript] = useState<"loading" | "ready" | "blocked">("loading");
+  const [check, setCheck] = useState<{ ok: boolean; text: string }[] | null>(null);
   const show = (ok: boolean, text: string) => setMsg({ ok, text });
 
   function openTeller(enrollmentId?: string) {
-    if (!teller || !window.TellerConnect) return show(false, "Teller is still loading. Try again in a second.");
+    if (!teller) return;
+    if (script === "blocked" || (script === "ready" && !window.TellerConnect))
+      return show(false, "This browser blocked Teller's sign-in window. In Safari: Settings → Privacy → untick \"Prevent cross-site tracking\", then reload. Or turn off any ad blocker for this site, or use Chrome.");
+    if (!window.TellerConnect) return show(false, "Teller is still loading. Try again in a few seconds.");
+    setMsg(null);
     const tc = window.TellerConnect.setup({
       applicationId: teller.applicationId,
       environment: teller.environment,
@@ -53,8 +59,22 @@ export function BankAccounts({ accounts, teller, tellerMissing }: { accounts: Ac
         show(true, `Linked ${r.value.accounts} account${r.value.accounts === 1 ? "" : "s"}.`);
         router.refresh();
       },
+      onFailure: (f: { type?: string; code?: string; message?: string }) => {
+        show(false, `Teller stopped: ${f.message || f.code || f.type || "unknown error"}. Press "Check Teller setup" below and send Claude what it says.`);
+      },
+      onExit: () => {
+        setMsg((m) => m ?? { ok: false, text: "The Teller window was closed before Chase was linked. Press Connect Chase to try again." });
+      },
     });
     tc.open();
+  }
+
+  async function runCheck() {
+    setBusy("check");
+    const r = await checkTellerSetup();
+    setBusy(null);
+    if (!r.ok) return show(false, r.error);
+    setCheck(r.value.lines);
   }
 
   async function refresh(id?: string) {
@@ -77,7 +97,7 @@ export function BankAccounts({ accounts, teller, tellerMissing }: { accounts: Ac
 
   return (
     <section className="space-y-3">
-      {teller && <Script src="https://cdn.teller.io/connect/connect.js" strategy="afterInteractive" />}
+      {teller && <Script src="https://cdn.teller.io/connect/connect.js" strategy="afterInteractive" onReady={() => setScript("ready")} onError={() => setScript("blocked")} />}
       <div className="flex flex-wrap items-center gap-2">
         <h2 className="font-display text-2xl">Bank &amp; cards</h2>
         <div className="ml-auto flex flex-wrap gap-2">
@@ -86,6 +106,9 @@ export function BankAccounts({ accounts, teller, tellerMissing }: { accounts: Ac
               {tellerAccounts.length ? "Link another account" : "Connect Chase"}
             </button>
           )}
+          <button onClick={runCheck} disabled={!!busy} className="rounded-full bg-white px-4 py-1.5 text-sm ring-1 ring-line hover:bg-paper disabled:opacity-40">
+            {busy === "check" ? "Checking…" : "Check Teller setup"}
+          </button>
           {tellerAccounts.length > 0 && (
             <button onClick={() => refresh()} disabled={!!busy} className="rounded-full bg-white px-4 py-1.5 text-sm ring-1 ring-line hover:bg-paper disabled:opacity-40">
               {busy === "all" ? "Checking the bank…" : "Refresh from bank"}
@@ -94,6 +117,17 @@ export function BankAccounts({ accounts, teller, tellerMissing }: { accounts: Ac
         </div>
       </div>
 
+      {check && (
+        <ul className="space-y-1 rounded-xl bg-white p-3 text-sm ring-1 ring-line">
+          {check.map((l, i) => (
+            <li key={i} className={l.ok ? "text-emerald-800" : "text-rose-800"}>
+              {l.ok ? "✓" : "✗"} {l.text}
+            </li>
+          ))}
+          {script === "blocked" && <li className="text-rose-800">✗ This browser blocked Teller&rsquo;s window script (cdn.teller.io). Turn off tracking protection or ad blockers for this site, or use Chrome.</li>}
+          {script === "ready" && <li className="text-emerald-800">✓ Teller&rsquo;s sign-in window loaded in this browser.</li>}
+        </ul>
+      )}
       {msg && <p className={`rounded-xl p-3 text-sm ring-1 ${msg.ok ? "bg-emerald-50 text-emerald-900 ring-emerald-200" : "bg-rose-50 text-rose-900 ring-rose-200"}`}>{msg.text}</p>}
 
       {accounts.length > 0 && (
