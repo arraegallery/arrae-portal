@@ -19,7 +19,7 @@ export function PayoutBoard({ balances, today }: { balances: ArtistBalance[]; to
         <span>Artist</span>
         <span className="text-right">Due now</span>
         <span className="text-right">Coming due</span>
-        <span className="text-right">Next due</span>
+        <span className="text-right">Due date</span>
         <span />
       </div>
       {balances.map((b) => (
