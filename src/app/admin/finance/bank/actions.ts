@@ -6,7 +6,7 @@ import { db, schema as s } from "@/db";
 import { asResult } from "@/lib/action-result";
 import { categorize, getCategories, importStatement, saveCategories, saveTellerEnrollment, syncAllBanks, syncTellerAccount, type Categories } from "@/lib/finance/bank";
 import { recordPayout } from "@/lib/finance/payouts";
-import { tellerConfigured } from "@/lib/finance/teller";
+import { tellerConfigured, tellerDiagnose } from "@/lib/finance/teller";
 import { newId } from "@/lib/schedule";
 import { requireOwner } from "@/lib/team";
 
@@ -175,4 +175,11 @@ export async function updateCategories(next: Categories) {
 export async function currentCategories() {
   await requireOwner();
   return getCategories();
+}
+
+export async function checkTellerSetup() {
+  return asResult(async () => {
+    await requireOwner();
+    return tellerDiagnose();
+  });
 }

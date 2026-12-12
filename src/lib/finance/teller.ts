@@ -124,3 +124,55 @@ export type TellerTxn = {
 };
 
 export type TellerBalance = { available: string | null; ledger: string | null };
+
+/** Plain-English check of the Teller setup, for the "Check Teller setup" button. Never prints a secret. */
+export async function tellerDiagnose(): Promise<{ ok: boolean; lines: { ok: boolean; text: string }[] }> {
+  const { X509Certificate, createPrivateKey } = await import("node:crypto");
+  const lines: { ok: boolean; text: string }[] = [];
+  const add = (ok: boolean, text: string) => lines.push({ ok, text });
+
+  const appId = tellerApplicationId();
+  if (!appId) add(false, "TELLER_APPLICATION_ID is missing in Vercel.");
+  else if (!/^app_[a-z0-9]+$/i.test(appId)) add(false, `TELLER_APPLICATION_ID doesn't look right (it should start with app_ and have no spaces or quotes). It starts with "${appId.slice(0, 4)}".`);
+  else add(true, `Application ID looks right (${appId.slice(0, 8)}…).`);
+
+  const env = tellerEnvironment();
+  if (!["sandbox", "development", "production"].includes(env)) add(false, `TELLER_ENVIRONMENT is "${env}". It must be development (or remove it).`);
+  else add(true, `Environment: ${env}.`);
+
+  const certPem = pem(process.env.TELLER_CERTIFICATE);
+  const keyPem = pem(process.env.TELLER_PRIVATE_KEY);
+  let cert: InstanceType<typeof X509Certificate> | null = null;
+  if (!certPem) add(false, "TELLER_CERTIFICATE is missing in Vercel.");
+  else
+    try {
+      cert = new X509Certificate(certPem);
+      const until = new Date(cert.validTo);
+      if (until < new Date()) add(false, `The certificate expired on ${until.toDateString()}. Create a new one in Teller.`);
+      else add(true, `Certificate reads fine (valid until ${until.toDateString()}).`);
+    } catch {
+      add(false, "TELLER_CERTIFICATE can't be read. Paste the whole certificate.pem, from -----BEGIN CERTIFICATE----- to -----END CERTIFICATE-----.");
+    }
+  if (!keyPem) add(false, "TELLER_PRIVATE_KEY is missing in Vercel.");
+  else
+    try {
+      const k = createPrivateKey(keyPem);
+      if (cert && !cert.checkPrivateKey(k)) add(false, "The private key doesn't belong to this certificate. Use the two files from the same zip.");
+      else add(true, "Private key reads fine and matches the certificate.");
+    } catch {
+      add(false, "TELLER_PRIVATE_KEY can't be read. Paste the whole private_key.pem, from -----BEGIN … to -----END … PRIVATE KEY-----.");
+    }
+
+  if (certPem && keyPem && lines.every((l) => l.ok)) {
+    // A made-up token: if Teller accepts the certificate it answers 401 (bad token), which is what we want.
+    try {
+      await tellerGet("/accounts", "token_setupcheck");
+      add(true, "Teller answered.");
+    } catch (e) {
+      const err = e as TellerError;
+      if (err.status === 401) add(true, "Teller accepts ARRAE's certificate.");
+      else add(false, `Teller refused the certificate: ${err.message}`);
+    }
+  }
+  return { ok: lines.every((l) => l.ok), lines };
+}
