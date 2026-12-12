@@ -169,6 +169,13 @@
       "when": 1797024155746,
       "tag": "0023_finance_bank",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1797085040025,
+      "tag": "0024_intern_contract_plan",
+      "breakpoints": true
     }
   ]
 }

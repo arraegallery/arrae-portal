@@ -488,7 +488,14 @@ export const internships = pgTable("internships", {
   endDate: date("end_date").notNull(),
   requiredHours: real("required_hours").notNull(),
   managerEmail: text("manager_email"), // a team member who helps oversee deliverables
-  duties: text("duties"), // the semester duties, one per line
+  duties: text("duties"), // the description of the internship (a paragraph or two) that opens the contract's duties box
+  // Key responsibilities and learning outcomes: printed under the description and, when `board` is on, a dated card each
+  plan: jsonb("plan").$type<{ key: string; text: string; due: string | null; board: boolean }[]>().notNull().default([]),
+  // The blank contract the intern's department gave them (storage path). Empty = FIU Art + Art History's standard form.
+  ownContractPath: text("own_contract_path"),
+  ownContractName: text("own_contract_name"),
+  ownContractAt: timestamp("own_contract_at", { withTimezone: true }),
+  ownContractNote: text("own_contract_note"), // what the portal could fill on it
   // From the intern (FIU contract)
   pantherId: text("panther_id"),
   studentEmail: text("student_email"),
@@ -526,6 +533,7 @@ export const internCards = pgTable("intern_cards", {
   description: text("description"),
   status: text("status").notNull().default("todo"), // todo | doing | review | done
   dueDate: date("due_date"),
+  planKey: text("plan_key"), // made from this key of internships.plan
   checklist: jsonb("checklist").$type<{ text: string; done: boolean }[]>().notNull().default([]),
   sort: integer("sort").notNull().default(0),
   createdBy: text("created_by").notNull(),

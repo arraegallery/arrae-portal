@@ -133,10 +133,11 @@ export async function sendInternWelcome(i: Internship) {
     ...(fiu
       ? [
           'Open "My internship" in the top menu and fill in your FIU details: Panther ID, FIU email, phone, course and credits.',
-          "Sign FIU's internship contract on the same page. Draw your signature with your finger or mouse. We fill in the gallery's part and sign it after you.",
+          "On the same page, upload the internship contract your professor or department gave you (the blank PDF). If you don't have one, skip this: we use FIU Art + Art History's standard contract.",
+          "We add your duties and learning outcomes to the contract and sign it. You'll get an email; then sign it in the portal (draw your signature with your finger or mouse), download it and email it to your department.",
         ]
       : ['Open "My internship" in the top menu and check your details.']),
-    'Look at your board ("Board" tab). Your semester duties are at the top, and your tasks are in columns: To do, In progress, Submitted, Done. Drag a card along as you work, or use the buttons on it.',
+    'Look at your board ("Board" tab). Your semester duties are at the top, and your tasks, with their due dates, are in columns: To do, In progress, Submitted, Done. Drag a card along as you work, or use the buttons on it.',
     'After every shift, log your hours on "My shifts" and write a line under "What I did". You can pick the board card you worked on. This becomes your journal.',
     'To hand in work, open the card, upload your file or paste a link, and click "Submit for review". Star the best pieces as work samples.',
     "Every Sunday we'll remind you to write a few sentences for the week: what you accomplished and what you learned.",
