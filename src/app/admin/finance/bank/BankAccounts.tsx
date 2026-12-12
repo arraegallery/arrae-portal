@@ -4,7 +4,7 @@ import Script from "next/script";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import { usd } from "@/lib/finance/format";
-import { addUploadAccount, checkTellerSetup, connectTeller, flipAccountSigns, hideAccount, refreshBanks, uploadStatement } from "./actions";
+import { addUploadAccount, checkTellerSetup, connectBankWithSimplefin, connectTeller, flipAccountSigns, hideAccount, refreshBanks, uploadStatement } from "./actions";
 
 type Account = {
   id: string;
@@ -94,6 +94,8 @@ export function BankAccounts({ accounts, teller, tellerMissing }: { accounts: Ac
   }
 
   const tellerAccounts = accounts.filter((a) => a.source === "teller");
+  const linkedAccounts = accounts.filter((a) => a.source === "teller" || a.source === "simplefin");
+  const simplefinAccounts = accounts.filter((a) => a.source === "simplefin");
 
   return (
     <section className="space-y-3">
@@ -106,10 +108,12 @@ export function BankAccounts({ accounts, teller, tellerMissing }: { accounts: Ac
               {tellerAccounts.length ? "Link another account" : "Connect Chase"}
             </button>
           )}
-          <button onClick={runCheck} disabled={!!busy} className="rounded-full bg-white px-4 py-1.5 text-sm ring-1 ring-line hover:bg-paper disabled:opacity-40">
-            {busy === "check" ? "Checking…" : "Check Teller setup"}
-          </button>
-          {tellerAccounts.length > 0 && (
+          {teller && (
+            <button onClick={runCheck} disabled={!!busy} className="rounded-full bg-white px-4 py-1.5 text-sm ring-1 ring-line hover:bg-paper disabled:opacity-40">
+              {busy === "check" ? "Checking…" : "Check Teller setup"}
+            </button>
+          )}
+          {linkedAccounts.length > 0 && (
             <button onClick={() => refresh()} disabled={!!busy} className="rounded-full bg-white px-4 py-1.5 text-sm ring-1 ring-line hover:bg-paper disabled:opacity-40">
               {busy === "all" ? "Checking the bank…" : "Refresh from bank"}
             </button>
@@ -138,7 +142,7 @@ export function BankAccounts({ accounts, teller, tellerMissing }: { accounts: Ac
         </div>
       )}
 
-      {!teller && <TellerSetup missing={tellerMissing} />}
+      <SimplefinSetup linked={simplefinAccounts.length > 0} onDone={(text) => { show(true, text); router.refresh(); }} onError={(text) => show(false, text)} />
 
       <details className="rounded-2xl bg-white p-4 text-sm ring-1 ring-line" open={accounts.length === 0 && !teller}>
         <summary className="cursor-pointer font-medium">Upload a statement instead (any bank or card)</summary>
@@ -199,7 +203,7 @@ function AccountCard({ a, busy, onRefresh, onReconnect, onMsg }: { a: Account; b
         {a.balance != null && <p className="font-display text-lg">{usd(a.balance)}</p>}
       </div>
       <p className="text-xs text-muted">
-        {a.source === "teller" ? `${a.institution ?? "Bank"} · linked` : "Statement uploads"} · updated {when(a.lastSyncAt)}
+        {a.source === "teller" || a.source === "simplefin" ? `${a.institution ?? "Bank"} · linked` : "Statement uploads"} · updated {when(a.lastSyncAt)}
       </p>
       {a.lastError && (
         <p className="mt-2 rounded-lg bg-rose-50 p-2 text-xs text-rose-900">
@@ -212,7 +216,7 @@ function AccountCard({ a, busy, onRefresh, onReconnect, onMsg }: { a: Account; b
         </p>
       )}
       <div className="mt-3 flex flex-wrap gap-2 text-xs">
-        {a.source === "teller" ? (
+        {a.source === "teller" || a.source === "simplefin" ? (
           <button onClick={onRefresh} disabled={!!busy} className="rounded-full bg-paper px-3 py-1 ring-1 ring-line disabled:opacity-40">
             {busy === a.id ? "Checking…" : "Refresh"}
           </button>
@@ -235,47 +239,51 @@ function AccountCard({ a, busy, onRefresh, onReconnect, onMsg }: { a: Account; b
   );
 }
 
-function TellerSetup({ missing }: { missing: string[] }) {
+function SimplefinSetup({ linked, onDone, onError }: { linked: boolean; onDone: (t: string) => void; onError: (t: string) => void }) {
+  const [token, setToken] = useState("");
+  const [busy, setBusy] = useState(false);
+  async function connect() {
+    setBusy(true);
+    const r = await connectBankWithSimplefin(token);
+    setBusy(false);
+    if (!r.ok) return onError(r.error);
+    setToken("");
+    onDone(`Linked ${r.value.accounts} account${r.value.accounts === 1 ? "" : "s"} and brought in ${r.value.added} transactions from the last 90 days.${r.value.problems.length ? ` SimpleFIN also says: ${r.value.problems[0]}` : ""}`);
+  }
   return (
-    <section className="rounded-2xl bg-white p-5 text-sm ring-1 ring-line">
-      <h3 className="font-medium">Link Chase automatically (one time, about 15 minutes, free)</h3>
-      <p className="mt-1 text-muted">
-        Teller connects the portal to Chase read-only: it can see transactions and balances, never move money, and your Chase password never touches the portal. Free for up to 100 linked logins.
-        Missing in Vercel right now: {missing.join(", ")}.
+    <details className="rounded-2xl bg-white p-5 text-sm ring-1 ring-line" open={!linked}>
+      <summary className="cursor-pointer font-medium">{linked ? "Link another bank or card" : "Link Chase automatically (one time, about 10 minutes)"}</summary>
+      <p className="mt-2 text-muted">
+        SimpleFIN Bridge connects the portal to Chase read-only. It can see transactions and balances, it can never move money, and your Chase password never touches the portal. It costs $15 a year
+        (or $1.50 a month), paid to SimpleFIN. New transactions come in every morning, or when you press Refresh from bank.
       </p>
       <ol className="mt-3 list-decimal space-y-2 pl-5">
         <li>
-          Go to <span className="font-medium">teller.io</span> and click <span className="font-medium">Sign up</span>. Use hello@arraegallery.com.
+          Open{" "}
+          <a href="https://bridge.simplefin.org/simplefin/create" target="_blank" rel="noreferrer" className="underline">
+            bridge.simplefin.org
+          </a>{" "}
+          and click <span className="font-medium">Get started</span>. Sign up with hello@arraegallery.com and pay the $15 a year.
         </li>
         <li>
-          In the Teller dashboard, open <span className="font-medium">Application</span>. Copy the <span className="font-medium">Application ID</span> (it starts with <code>app_</code>).
+          In SimpleFIN, add a bank: search <span className="font-medium">Chase Bank</span> and sign in to Chase in the window that opens. Approve it in the Chase app if Chase asks.
         </li>
         <li>
-          Open <span className="font-medium">Certificates</span> and click <span className="font-medium">Create certificate</span>. Your computer downloads a zip with two files:{" "}
-          <code>certificate.pem</code> and <code>private_key.pem</code>. Keep them private.
+          Still in SimpleFIN, create a <span className="font-medium">Setup Token</span> for a new app (name it ARRAE portal) and copy it. It&rsquo;s one long line of letters and numbers.
         </li>
-        <li>
-          In Vercel open the <span className="font-medium">arrae-portal</span> project → <span className="font-medium">Settings</span> → <span className="font-medium">Environment Variables</span>.
-          Add three, each for all environments:
-          <ul className="mt-1 list-disc pl-5">
-            <li>
-              <code>TELLER_APPLICATION_ID</code> = the Application ID
-            </li>
-            <li>
-              <code>TELLER_CERTIFICATE</code> = open certificate.pem in TextEdit (or Notepad), select all, copy, paste
-            </li>
-            <li>
-              <code>TELLER_PRIVATE_KEY</code> = the same with private_key.pem
-            </li>
-          </ul>
-        </li>
-        <li>
-          In Vercel open <span className="font-medium">Deployments</span>, click the three dots on the top one → <span className="font-medium">Redeploy</span>.
-        </li>
-        <li>
-          Come back here and click <span className="font-medium">Connect Chase</span>. Sign in to Chase in the Teller window and tick the ARRAE accounts.
-        </li>
+        <li>Paste it here and click Connect. That&rsquo;s it.</li>
       </ol>
-    </section>
+      <div className="mt-3 flex flex-wrap items-center gap-2">
+        <input
+          value={token}
+          onChange={(e) => setToken(e.target.value)}
+          placeholder="Paste the Setup Token from SimpleFIN"
+          className="min-w-72 flex-1 rounded-lg bg-white px-3 py-1.5 font-mono text-xs text-ink ring-1 ring-line"
+        />
+        <button onClick={connect} disabled={busy || !token.trim()} className="rounded-full bg-ink px-4 py-1.5 text-sm text-white disabled:opacity-40">
+          {busy ? "Connecting…" : "Connect"}
+        </button>
+      </div>
+    </details>
   );
 }

@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { and, eq, inArray, isNull } from "drizzle-orm";
 import { db, schema as s } from "@/db";
 import { newId } from "@/lib/schedule";
+import { claimSetupToken, fetchAccounts, seal, sfProblems, unseal, type SfAccountSet } from "./simplefin";
 import { openToken, sealToken, tellerConfigured, tellerGet, type TellerAccount, type TellerBalance, type TellerTxn } from "./teller";
 
 const CATEGORIES_KEY = "finance_categories";
@@ -178,12 +179,105 @@ export async function syncTellerAccount(accountId: string, days = 14) {
   }
 }
 
-/** Daily: every linked account, last 14 days (Teller moves pending items to their posted date). */
-export async function syncAllBanks() {
-  if (!tellerConfigured()) return { skipped: "Teller isn't set up" };
-  const accounts = await db.select({ id: s.finBankAccounts.id }).from(s.finBankAccounts).where(and(eq(s.finBankAccounts.source, "teller"), isNull(s.finBankAccounts.hiddenAt)));
+// ---------- SimpleFIN Bridge ----------
+// Accounts reuse the teller_* columns: tellerAccountId = "sf:<SimpleFIN account id>",
+// tellerEnrollmentId = SimpleFIN connection id, tokenEnc = the sealed Access URL.
+
+const sfKey = (id: string) => `sf:${id}`;
+
+async function storeSimplefin(set: SfAccountSet, sealed: string) {
+  const conn = new Map((set.connections ?? []).map((c) => [c.conn_id, c.org_name || c.name || null]));
+  let added = 0;
+  const ids: string[] = [];
+  for (const a of set.accounts) {
+    const [have] = await db.select({ id: s.finBankAccounts.id, flipSign: s.finBankAccounts.flipSign, hiddenAt: s.finBankAccounts.hiddenAt }).from(s.finBankAccounts).where(eq(s.finBankAccounts.tellerAccountId, sfKey(a.id)));
+    if (have?.hiddenAt) continue;
+    const id = have?.id ?? newId("bank");
+    const values = {
+      name: a.name,
+      institution: a.org?.name ?? (a.conn_id ? conn.get(a.conn_id) ?? null : null),
+      mask: a.name.match(/(\d{4})\)?\s*$/)?.[1] ?? null,
+      kind: null,
+      source: "simplefin",
+      tellerAccountId: sfKey(a.id),
+      tellerEnrollmentId: a.conn_id ?? null,
+      tokenEnc: sealed,
+      balance: money(Number(a.balance)),
+      lastSyncAt: new Date(),
+      lastError: null,
+    };
+    if (have) await db.update(s.finBankAccounts).set(values).where(eq(s.finBankAccounts.id, id));
+    else await db.insert(s.finBankAccounts).values({ id, ...values });
+    ids.push(id);
+    const sign = have?.flipSign ? -1 : 1;
+    const r = await upsertTxns(
+      id,
+      (a.transactions ?? [])
+        .filter((t) => !t.pending)
+        .map((t) => ({
+          id: `sf_${a.id}_${t.id}`.slice(0, 200),
+          postedOn: new Date((t.posted || t.transacted_at || 0) * 1000).toLocaleDateString("en-CA", { timeZone: "America/New_York" }),
+          amount: sign * Number(t.amount),
+          description: t.description || t.payee || t.memo || "(no description)",
+          counterparty: t.payee && t.payee !== t.description ? t.payee : null,
+          bankCategory: null,
+          status: "posted",
+        })),
+    );
+    added += r.added;
+  }
+  return { added, ids };
+}
+
+/** First link: Setup Token from SimpleFIN → accounts + the last 90 days. */
+export async function connectSimplefin(setupToken: string) {
+  const access = await claimSetupToken(setupToken);
+  const sealed = seal(access);
+  // Two windows of 45 days: Bridge asks for 45 days or less per request.
+  const set = await fetchAccounts(access, 45);
+  if (!set.accounts.length) {
+    const why = sfProblems(set);
+    throw new Error(why.length ? `SimpleFIN: ${why[0]}` : "SimpleFIN is linked but has no accounts yet. In SimpleFIN, finish connecting Chase, then press Refresh from bank here.");
+  }
+  const r = await storeSimplefin(set, sealed);
+  let older = 0;
+  try {
+    older = (await storeSimplefin(await fetchAccounts(access, 89, 44), sealed)).added;
+  } catch {}
+  return { accounts: r.ids.length, added: r.added + older, problems: sfProblems(set) };
+}
+
+/** One request per SimpleFIN link (Bridge allows about 24 a day), last `days` days. */
+export async function syncSimplefin(days = 14) {
+  const rows = await db.select({ id: s.finBankAccounts.id, tokenEnc: s.finBankAccounts.tokenEnc }).from(s.finBankAccounts).where(and(eq(s.finBankAccounts.source, "simplefin"), isNull(s.finBankAccounts.hiddenAt)));
+  const links = new Map<string, string[]>();
+  for (const r of rows) if (r.tokenEnc) links.set(r.tokenEnc, [...(links.get(r.tokenEnc) ?? []), r.id]);
   let added = 0;
   const errors: string[] = [];
+  for (const [sealed, ids] of links) {
+    try {
+      const set = await fetchAccounts(unseal(sealed), days);
+      added += (await storeSimplefin(set, sealed)).added;
+      const problems = sfProblems(set);
+      if (problems.length) {
+        await db.update(s.finBankAccounts).set({ lastError: problems[0] }).where(inArray(s.finBankAccounts.id, ids));
+        errors.push(problems[0]);
+      }
+    } catch (e) {
+      await db.update(s.finBankAccounts).set({ lastError: (e as Error).message }).where(inArray(s.finBankAccounts.id, ids));
+      errors.push((e as Error).message);
+    }
+  }
+  return { accounts: rows.length, added, errors };
+}
+
+/** Daily: every linked account, last 14 days. */
+export async function syncAllBanks() {
+  const sf = await syncSimplefin();
+  if (!tellerConfigured()) return sf;
+  const accounts = await db.select({ id: s.finBankAccounts.id }).from(s.finBankAccounts).where(and(eq(s.finBankAccounts.source, "teller"), isNull(s.finBankAccounts.hiddenAt)));
+  let added = sf.added;
+  const errors: string[] = [...sf.errors];
   for (const a of accounts) {
     try {
       added += (await syncTellerAccount(a.id)).added;
@@ -191,7 +285,7 @@ export async function syncAllBanks() {
       errors.push((e as Error).message);
     }
   }
-  return { accounts: accounts.length, added, errors };
+  return { accounts: accounts.length + sf.accounts, added, errors };
 }
 
 // ---------- Statement upload (CSV) ----------

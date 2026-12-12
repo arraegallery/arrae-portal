@@ -4,7 +4,7 @@ import { and, eq, inArray, isNull, or, sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { db, schema as s } from "@/db";
 import { asResult } from "@/lib/action-result";
-import { categorize, getCategories, importStatement, saveCategories, saveTellerEnrollment, syncAllBanks, syncTellerAccount, type Categories } from "@/lib/finance/bank";
+import { categorize, getCategories, importStatement, saveCategories, connectSimplefin, saveTellerEnrollment, syncAllBanks, syncSimplefin, syncTellerAccount, type Categories } from "@/lib/finance/bank";
 import { recordPayout } from "@/lib/finance/payouts";
 import { tellerConfigured, tellerDiagnose } from "@/lib/finance/teller";
 import { newId } from "@/lib/schedule";
@@ -23,10 +23,28 @@ export async function connectTeller(accessToken: string, enrollmentId: string) {
   });
 }
 
+/** Links the bank through SimpleFIN with the Setup Token Anai copies from SimpleFIN. */
+export async function connectBankWithSimplefin(setupToken: string) {
+  return asResult(async () => {
+    await requireOwner();
+    if (!setupToken.trim()) throw new Error("Paste the Setup Token from SimpleFIN first.");
+    const r = await connectSimplefin(setupToken);
+    done();
+    return r;
+  });
+}
+
 export async function refreshBanks(accountId?: string) {
   return asResult(async () => {
     await requireOwner();
     if (accountId) {
+      const [acc] = await db.select({ source: s.finBankAccounts.source }).from(s.finBankAccounts).where(eq(s.finBankAccounts.id, accountId));
+      if (acc?.source === "simplefin") {
+        const r = await syncSimplefin(30);
+        done();
+        if (r.errors.length) throw new Error(r.errors[0]);
+        return { added: r.added };
+      }
       const r = await syncTellerAccount(accountId, 30);
       done();
       return { added: r.added };
