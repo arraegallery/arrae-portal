@@ -161,9 +161,10 @@ export async function loadBalances(sales?: SaleRow[]): Promise<ArtistBalance[]> 
     b.items.sort((x, y) => x.dueOn.localeCompare(y.dueOn));
     b.dueNow = cents(b.items.filter((i) => i.due).reduce((n, i) => n + i.amount, 0));
     b.later = cents(b.items.filter((i) => !i.due).reduce((n, i) => n + i.amount, 0));
-    b.nextDue = b.items.find((i) => !i.due)?.dueOn ?? null;
+    // Earliest due date, overdue ones included, so the list reads in the order to pay.
+    b.nextDue = b.items[0]?.dueOn ?? null;
   }
-  return [...map.values()].sort((a, b) => b.dueNow - a.dueNow || b.later - a.later || a.name.localeCompare(b.name));
+  return [...map.values()].sort((a, b) => (a.nextDue ?? "9999").localeCompare(b.nextDue ?? "9999") || a.name.localeCompare(b.name));
 }
 
 export async function loadPayouts(limit = 200): Promise<PayoutRow[]> {
