@@ -11,6 +11,7 @@ import {
   clearSupervisorSignature,
   copyFromInternship,
   deleteInternship,
+  prepareOwnContractUpload,
   prepareSignedContractUpload,
   prepareTemplateUpload,
   resendWelcome,
@@ -18,6 +19,8 @@ import {
   saveFinalReport,
   saveJournal,
   saveMyDetails,
+  saveOwnContract,
+  savePlan,
   saveSignedContract,
   saveSupervisorSettings,
   saveTemplate,
@@ -27,6 +30,7 @@ import {
   signEvaluation,
   updateInternship,
   type InternInput,
+  type PlanItem,
 } from "./actions";
 
 export const field = "mt-1 w-full rounded-md bg-white px-2 py-1.5 text-sm ring-1 ring-line";
@@ -118,7 +122,7 @@ export function InternForm({
   const presets = semesterPresets(today);
   const first = presets[0];
   const [v, setV] = useState<InternInput>(
-    initial ?? { name: "", email: "", fiu: true, semester: first.label, startDate: first.from, endDate: first.to, requiredHours: 144, managerEmail: null, duties: "" },
+    initial ?? { name: "", email: "", fiu: true, semester: first.label, startDate: first.from, endDate: first.to, requiredHours: 144, managerEmail: null },
   );
   const [welcome, setWelcome] = useState(true);
   const [copyFrom, setCopyFrom] = useState("");
@@ -216,20 +220,9 @@ export function InternForm({
         <span className="mt-1 block text-xs text-muted">A team member who can add cards, review work and gets the reminder emails. They never see the intern&apos;s Panther ID, contract or your evaluation.</span>
       </label>
 
-      <label className="block text-sm">
-        {id ? "Semester duties" : "6. Semester duties"} <span className="text-muted">(one per line; this fills the duties box on FIU&apos;s contract)</span>
-        <textarea
-          value={v.duties}
-          onChange={(e) => set({ duties: e.target.value })}
-          rows={5}
-          placeholder={"Artist communication and follow-ups\nDrop-off and pick-up check-in\nGallery shifts: greeting visitors and sales support\nSocial media content for each show"}
-          className={field}
-        />
-      </label>
-
       {!id && earlier.length > 0 && (
         <label className="block text-sm">
-          Copy the duties and cards from an earlier intern (optional)
+          6. Copy the duties, learning outcomes and cards from an earlier intern (optional)
           <select value={copyFrom} onChange={(e) => setCopyFrom(e.target.value)} className={`${field} max-w-md`}>
             <option value="">Start with an empty board</option>
             {earlier.map((e) => (
@@ -246,7 +239,7 @@ export function InternForm({
           <input type="checkbox" checked={welcome} onChange={(e) => setWelcome(e.target.checked)} className="mt-1" />
           <span>
             Send the welcome email now
-            <span className="block text-xs text-muted">It walks them through signing in, filling in their details, signing the contract, the board, logging hours and the journal.</span>
+            <span className="block text-xs text-muted">It walks them through signing in, filling in their details, uploading their department&apos;s contract, the board, logging hours and the journal.</span>
           </span>
         </label>
       )}
@@ -356,12 +349,18 @@ export function SupervisorSettings({ initial, customTemplate }: { initial: Sup; 
 
 export function ContractOwnerPanel({
   id,
+  details,
+  form,
+  hasDuties,
   studentSigned,
   supervisorSigned,
   fiuSigned,
   savedSignature,
 }: {
   id: string;
+  details: string | null;
+  form: { name: string; note: string | null; at: string } | null;
+  hasDuties: boolean;
   studentSigned: string | null;
   supervisorSigned: string | null;
   fiuSigned: string | null;
@@ -381,49 +380,222 @@ export function ContractOwnerPanel({
   return (
     <div className="space-y-4">
       <ol className="space-y-2 text-sm">
-        <Step done={!!studentSigned} n={1} text={studentSigned ? `Intern filled in their details and signed (${studentSigned})` : "Waiting for the intern to fill in their details and sign"} />
-        <Step done={!!supervisorSigned} n={2} text={supervisorSigned ? `You signed as supervisor (${supervisorSigned})` : "Your signature as supervisor"} />
-        <Step done={!!supervisorSigned} n={3} text="Download the filled contract and send it to FIU, the way you do today" />
-        <Step done={!!fiuSigned} n={4} text={fiuSigned ? `FIU's fully signed copy is uploaded (${fiuSigned})` : "Optional: upload the copy FIU sends back with the faculty and chair signatures"} />
+        <Step
+          done={!!details}
+          n={1}
+          text={
+            details
+              ? `Intern filled in their details (${details})${form ? ` and uploaded their department's contract (${form.at})` : ". No contract uploaded, so the portal uses FIU Art + Art History's standard form"}`
+              : "Waiting for the intern to fill in their details and upload their department's contract"
+          }
+        />
+        <Step done={hasDuties} n={2} text={hasDuties ? "Duties and learning outcomes are in (box below)" : "Add their duties and learning outcomes (box below)"} />
+        <Step done={!!supervisorSigned} n={3} text={supervisorSigned ? `You signed (${supervisorSigned}). The intern got an email to sign.` : "Sign as the supervisor. The intern is emailed to sign next"} />
+        <Step done={!!studentSigned} n={4} text={studentSigned ? `The intern signed (${studentSigned}) and sends it to their department` : "The intern signs, downloads it and sends it to their department"} />
+        <Step done={!!fiuSigned} n={5} text={fiuSigned ? `The department's fully signed copy is uploaded (${fiuSigned})` : "Optional: upload the copy the department sends back with their signatures"} />
       </ol>
 
-      {studentSigned && !supervisorSigned && (
+      <div className="rounded-lg bg-paper p-3 text-sm">
+        <p className="font-medium">The form</p>
+        <OwnContractUpload id={id} current={form} locked={!!supervisorSigned} who="owner" />
+      </div>
+
+      {!supervisorSigned && (
         <div className="rounded-lg bg-paper p-3">
           <p className="text-sm font-medium">Sign as the supervisor</p>
-          <p className="text-xs text-muted">Check the details and the duties on this page first. {savedSignature ? "Your saved signature from the Agreements page is filled in; clear it to draw a new one." : "Draw your signature below."}</p>
-          <div className="mt-2 max-w-md">
-            <SignaturePad initial={savedSignature} onChange={setSig} height={130} />
-          </div>
-          <button disabled={!sig || pending} onClick={() => run(() => signContractAsSupervisor(id, sig!), "Signed. The intern got an email.")} className={`${btn} mt-2`}>
-            Sign the contract
-          </button>
+          {!details || !hasDuties ? (
+            <p className="text-xs text-muted">You can sign once the intern has filled in their details and you&apos;ve added the duties and learning outcomes.</p>
+          ) : (
+            <>
+              <p className="text-xs text-muted">
+                Click &ldquo;Preview the contract&rdquo; below to check it first. {savedSignature ? "Your saved signature from the Agreements page is filled in; clear it to draw a new one." : "Draw your signature below."}
+              </p>
+              <div className="mt-2 max-w-md">
+                <SignaturePad initial={savedSignature} onChange={setSig} height={130} />
+              </div>
+              <button disabled={!sig || pending} onClick={() => run(() => signContractAsSupervisor(id, sig!), "Signed. The intern got an email to sign it and send it to their department.")} className={`${btn} mt-2`}>
+                Sign and send to the intern
+              </button>
+            </>
+          )}
         </div>
       )}
 
-      <div className="flex flex-wrap gap-2">
-        <a href={`/api/interns/${id}/contract`} className={studentSigned ? btn : btnLight}>
-          Download FIU contract (PDF)
+      <div className="flex flex-wrap items-center gap-2">
+        <a href={`/api/interns/${id}/contract`} target="_blank" rel="noreferrer" className={studentSigned ? btn : btnLight}>
+          {studentSigned ? "Download the contract (PDF)" : "Preview the contract (PDF)"}
         </a>
         {fiuSigned && (
           <a href={`/api/interns/${id}/signed-contract`} className={btnLight}>
-            Open FIU&apos;s signed copy
+            Open the department&apos;s signed copy
           </a>
         )}
         {supervisorSigned && (
-          <button disabled={pending} onClick={() => confirm("Take your signature off the contract?") && run(() => clearSupervisorSignature(id), "Your signature was removed.")} className="text-xs text-muted underline">
+          <button disabled={pending} onClick={() => confirm("Take your signature off the contract? You can then change the form or the duties and sign again.") && run(() => clearSupervisorSignature(id), "Your signature was removed.")} className="text-xs text-muted underline">
             Remove my signature
           </button>
         )}
       </div>
 
       <div className="flex flex-wrap items-center gap-2 text-sm">
-        <span className="text-xs text-muted">Upload FIU&apos;s signed copy:</span>
+        <span className="text-xs text-muted">Upload the department&apos;s signed copy:</span>
         <input type="file" accept="application/pdf,image/*" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
         <button disabled={!file || pending} onClick={upload} className={btnLight}>
           Upload
         </button>
       </div>
       <Msg error={error} done={done} />
+    </div>
+  );
+}
+
+/** The blank contract from the intern's department. Without one, the standard FIU Art + Art History form is used. */
+export function OwnContractUpload({
+  id,
+  current,
+  locked,
+  who,
+}: {
+  id: string;
+  current: { name: string; note: string | null; at: string } | null;
+  locked: boolean;
+  who: "intern" | "owner";
+}) {
+  const [file, setFile] = useState<File | null>(null);
+  const { pending, error, done, run } = useAct();
+  const upload = () =>
+    file &&
+    run(
+      async () => {
+        const slot = await prepareOwnContractUpload(id, file.name, file.size);
+        if (!slot.ok) return slot;
+        await uploadTo(slot.value, file);
+        return saveOwnContract(id, slot.value.path, file.name);
+      },
+      (r) => `Uploaded. ${r.note ?? ""}${who === "intern" ? " ARRAE has been told." : ""}`,
+    );
+  return (
+    <div className="mt-1 space-y-2 text-sm">
+      {current ? (
+        <p>
+          Using <b>{current.name}</b> (uploaded {current.at}).{" "}
+          <a href={`/api/interns/${id}/form`} target="_blank" rel="noreferrer" className="underline">
+            Open the blank form
+          </a>
+          {current.note && <span className="block text-xs text-muted">{current.note}</span>}
+        </p>
+      ) : (
+        <p className="text-muted">Using FIU Art + Art History&apos;s standard contract (ART/ARH/PGY courses).</p>
+      )}
+      {!locked && (
+        <div className="flex flex-wrap items-center gap-2">
+          <input type="file" accept="application/pdf" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
+          <button disabled={!file || pending} onClick={upload} className={btnLight}>
+            {current ? "Replace" : "Upload"}
+          </button>
+          {current && (
+            <button
+              disabled={pending}
+              onClick={() => confirm("Remove this form and use FIU Art + Art History's standard contract?") && run(() => saveOwnContract(id, null), "Removed. The standard form is used.")}
+              className="text-xs text-muted underline"
+            >
+              Use the standard form instead
+            </button>
+          )}
+        </div>
+      )}
+      <Msg error={error} done={done} />
+    </div>
+  );
+}
+
+/* ---------- Duties and learning outcomes (owner) ---------- */
+
+const newKey = () => Math.random().toString(36).slice(2, 10);
+
+export function PlanEditor({ id, initialDuties, initialPlan, signed, start, end }: { id: string; initialDuties: string; initialPlan: PlanItem[]; signed: boolean; start: string; end: string }) {
+  const [duties, setDuties] = useState(initialDuties);
+  const [plan, setPlan] = useState<PlanItem[]>(initialPlan.length ? initialPlan : [{ key: newKey(), text: "", due: null, board: true }]);
+  const { pending, error, done, run } = useAct();
+  const setItem = (n: number, p: Partial<PlanItem>) => setPlan(plan.map((x, k) => (k === n ? { ...x, ...p } : x)));
+  const move = (n: number, d: -1 | 1) => {
+    const next = [...plan];
+    const [x] = next.splice(n, 1);
+    next.splice(n + d, 0, x);
+    setPlan(next);
+  };
+  return (
+    <div className="space-y-4">
+      {signed && (
+        <p className="rounded-md bg-amber-50 p-2 text-xs text-amber-900 ring-1 ring-amber-200">
+          The contract is already signed. Changes here change the contract too, so tell the intern if they need a new copy for their department.
+        </p>
+      )}
+      <label className="block text-sm">
+        <b>Description of the internship</b> <span className="text-muted">(a paragraph or two; it opens the duties box on the contract)</span>
+        <textarea
+          value={duties}
+          onChange={(e) => setDuties(e.target.value)}
+          rows={5}
+          placeholder="Victoria will manage ARRAE's Instagram during the Fall semester as part of the gallery team. Her primary objective is to help refine our audience strategy…"
+          className={field}
+        />
+      </label>
+
+      <div className="text-sm">
+        <b>Key responsibilities and learning outcomes</b>{" "}
+        <span className="text-muted">(one per line; they print under the description. Tick &ldquo;Board&rdquo; to make it a task with a due date.)</span>
+        <div className="mt-2 space-y-2">
+          {plan.map((p, n) => (
+            <div key={p.key} className="flex flex-wrap items-center gap-2">
+              <span className="w-5 text-right text-xs text-muted">{n + 1}.</span>
+              <input value={p.text} onChange={(e) => setItem(n, { text: e.target.value })} placeholder="Build a content bank before launching the semester strategy" className="min-w-[240px] flex-1 rounded-md bg-white px-2 py-1.5 ring-1 ring-line" />
+              <label className="flex items-center gap-1 text-xs">
+                <input type="checkbox" checked={p.board} onChange={(e) => setItem(n, { board: e.target.checked })} />
+                Board
+              </label>
+              <input
+                type="date"
+                value={p.due ?? ""}
+                min={start}
+                max={end}
+                disabled={!p.board}
+                onChange={(e) => setItem(n, { due: e.target.value || null })}
+                className="rounded-md bg-white px-2 py-1 text-xs ring-1 ring-line disabled:opacity-40"
+                title="Due date"
+              />
+              <button type="button" disabled={n === 0} onClick={() => move(n, -1)} className="text-xs text-muted disabled:opacity-30" title="Move up">
+                ↑
+              </button>
+              <button type="button" disabled={n === plan.length - 1} onClick={() => move(n, 1)} className="text-xs text-muted disabled:opacity-30" title="Move down">
+                ↓
+              </button>
+              <button type="button" onClick={() => setPlan(plan.filter((_, k) => k !== n))} className="text-xs text-muted hover:text-rose-700" title="Remove">
+                ✕
+              </button>
+            </div>
+          ))}
+        </div>
+        <button type="button" onClick={() => setPlan([...plan, { key: newKey(), text: "", due: null, board: true }])} className="mt-2 text-xs underline">
+          + Add a line
+        </button>
+      </div>
+
+      <div>
+        <button
+          disabled={pending}
+          onClick={() =>
+            run(
+              () => savePlan(id, { duties, plan }),
+              (r) => (r.added ? `Saved. ${r.added} new ${r.added === 1 ? "card is" : "cards are"} on the intern's board, and they got an email.` : "Saved."),
+            )
+          }
+          className={btn}
+        >
+          {pending ? "Saving…" : "Save duties and learning outcomes"}
+        </button>
+        <Msg error={error} done={done} />
+      </div>
     </div>
   );
 }
@@ -445,12 +617,16 @@ export function Onboarding({
   initial,
   signedAt,
   canEdit,
+  form,
+  arraeSigned,
 }: {
   id: string;
   fiu: boolean;
   initial: { pantherId: string; studentEmail: string; phone: string; course: string; credits: number | null };
   signedAt: string | null;
   canEdit: boolean;
+  form: { name: string; note: string | null; at: string } | null;
+  arraeSigned: string | null;
 }) {
   const [v, setV] = useState(initial);
   const [sig, setSig] = useState<string | null>(null);
@@ -514,23 +690,44 @@ export function Onboarding({
 
       {fiu && canEdit && (
         <section>
-          <h3 className="font-display text-xl">2. Sign FIU&apos;s internship contract</h3>
+          <h3 className="font-display text-xl">2. Upload your department&apos;s internship contract</h3>
+          <p className="mt-1 text-sm text-muted">
+            Upload the blank contract PDF your professor or department gave you. The portal fills it in for you. If you don&apos;t have one, skip this step and we use FIU Art + Art History&apos;s standard contract.
+          </p>
+          <OwnContractUpload id={id} current={form} locked={!!arraeSigned} who="intern" />
+        </section>
+      )}
+
+      {fiu && canEdit && (
+        <section>
+          <h3 className="font-display text-xl">3. Sign the contract and send it to your department</h3>
           {signedAt ? (
-            <p className="mt-1 text-sm text-emerald-800">You signed on {signedAt}. ✓</p>
+            <div className="mt-1 text-sm">
+              <p className="text-emerald-800">You signed on {signedAt}. ✓</p>
+              <p className="mt-1 text-muted">Now download it and email it to your professor or department for their signatures.</p>
+              <a href={`/api/interns/${id}/contract`} className={`${btn} mt-2 inline-block`}>
+                Download my contract (PDF)
+              </a>
+            </div>
+          ) : !arraeSigned ? (
+            <p className="mt-1 text-sm text-muted">
+              Next, ARRAE adds your duties and learning outcomes to the contract and signs it. You&apos;ll get an email when it&apos;s ready for your signature.
+            </p>
           ) : (
             <>
               <p className="mt-1 text-sm text-muted">
+                ARRAE added your duties and signed on {arraeSigned}.{" "}
                 <a href={`/api/interns/${id}/contract`} target="_blank" rel="noreferrer" className="underline">
                   Open the filled contract
                 </a>{" "}
-                to check it first (save your details above before you open it). ARRAE fills in the gallery&apos;s part and signs after you. FIU&apos;s faculty and department chair sign it after that.
+                and check it. Then sign below. After that, download it and email it to your department.
               </p>
               <div className="mt-2 max-w-md">
                 <SignaturePad onChange={setSig} height={130} />
               </div>
               <label className="mt-2 flex items-start gap-2 text-sm">
                 <input type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} className="mt-1" />
-                I checked my details and agree to sign FIU&apos;s internship contract electronically.
+                I checked my details and agree to sign my internship contract electronically.
               </label>
               <button
                 disabled={!sig || !agree || pending}
@@ -539,7 +736,7 @@ export function Onboarding({
                     const r = await saveMyDetails(id, { ...v });
                     if (!r.ok) return r;
                     return signContractAsIntern(id, sig!);
-                  }, "Signed. ARRAE has been told and will sign next.")
+                  }, "Signed. Now download it and send it to your department.")
                 }
                 className={`${btn} mt-2`}
               >

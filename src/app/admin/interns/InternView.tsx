@@ -8,7 +8,7 @@ import { dayLong, dayShort, hoursProgress, internName, weekOf, type InternRole, 
 import { addDays, clock, galleryNow, hoursLabel } from "@/lib/schedule";
 import { Board } from "./Board";
 import { teamForManager } from "./actions";
-import { ContractOwnerPanel, EvaluationEditor, HoursBar, InternAdminActions, InternForm, JournalWeek, Onboarding, ReportEditor } from "./InternParts";
+import { ContractOwnerPanel, EvaluationEditor, HoursBar, InternAdminActions, InternForm, JournalWeek, Onboarding, PlanEditor, ReportEditor } from "./InternParts";
 
 const NYd = (d: Date | null) => (d ? d.toLocaleDateString("en-US", { timeZone: "America/New_York", month: "short", day: "numeric", year: "numeric" }) : null);
 
@@ -92,25 +92,33 @@ export async function InternView({ i, role, me, tab, base, added }: { i: Interns
 }
 
 function Duties({ i }: { i: Internship }) {
-  const lines = (i.duties ?? "")
-    .split("\n")
-    .map((l) => l.trim().replace(/^[-•*]\s*/, ""))
-    .filter(Boolean);
-  if (!lines.length) return null;
+  const desc = (i.duties ?? "").trim();
+  const items = i.plan.filter((p) => p.text.trim());
+  if (!desc && !items.length) return null;
   return (
     <section className="mb-4 rounded-lg bg-white p-3 ring-1 ring-line">
-      <h2 className="text-xs font-semibold uppercase tracking-wider text-muted">Semester duties</h2>
-      <ul className="mt-1 grid gap-x-6 text-sm sm:grid-cols-2">
-        {lines.map((l, n) => (
-          <li key={n}>· {l}</li>
-        ))}
-      </ul>
+      <h2 className="text-xs font-semibold uppercase tracking-wider text-muted">Your internship</h2>
+      {desc && <p className="mt-1 whitespace-pre-line text-sm">{desc}</p>}
+      {items.length > 0 && (
+        <>
+          <h3 className="mt-2 text-xs font-semibold uppercase tracking-wider text-muted">Key responsibilities and learning outcomes</h3>
+          <ul className="mt-1 grid gap-x-6 text-sm sm:grid-cols-2">
+            {items.map((p) => (
+              <li key={p.key}>
+                · {p.text}
+                {p.due && <span className="text-muted"> (due {dayShort(p.due)})</span>}
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
     </section>
   );
 }
 
 async function Overview({ i, role, today }: { i: Internship; role: InternRole; today: string }) {
   const fiu = i.school === "fiu";
+  const form = i.ownContractPath ? { name: i.ownContractName ?? "Department contract", note: i.ownContractNote, at: NYd(i.ownContractAt) ?? "" } : null;
   const course = COURSES.find((c) => c.id === i.course)?.id;
   if (role === "intern") {
     return (
@@ -118,7 +126,7 @@ async function Overview({ i, role, today }: { i: Internship; role: InternRole; t
         <div className="rounded-lg bg-white p-4 ring-1 ring-line">
           {!i.studentSignedAt && fiu && (
             <p className="mb-4 rounded-md bg-amber-50 p-3 text-sm text-amber-900 ring-1 ring-amber-200">
-              Welcome, {internName(i)}! Start here: fill in your details, then sign FIU&apos;s contract. It has to be approved before your internship starts.
+              Welcome, {internName(i)}! Start here: fill in your details and upload your department&apos;s internship contract. It has to be approved before your internship starts.
             </p>
           )}
           <Onboarding
@@ -126,15 +134,21 @@ async function Overview({ i, role, today }: { i: Internship; role: InternRole; t
             fiu={fiu}
             canEdit
             signedAt={NYd(i.studentSignedAt)}
+            arraeSigned={NYd(i.supervisorSignedAt)}
+            form={form}
             initial={{ pantherId: i.pantherId ?? "", studentEmail: i.studentEmail ?? "", phone: i.phone ?? "", course: i.course ?? "", credits: i.credits }}
           />
         </div>
         <aside className="space-y-3 text-sm">
           {fiu && (
             <div className="rounded-lg bg-white p-3 ring-1 ring-line">
-              <p className="font-medium">Your FIU contract</p>
+              <p className="font-medium">Your contract</p>
               <p className="mt-1 text-muted">
-                {i.supervisorSignedAt ? "Signed by you and ARRAE. FIU's faculty and chair sign it next." : i.studentSignedAt ? "You signed. Waiting for ARRAE to sign." : "Not signed yet."}
+                {i.studentSignedAt
+                  ? "Signed by ARRAE and you. Email it to your department for their signatures."
+                  : i.supervisorSignedAt
+                    ? "ARRAE signed. Your turn: sign it in step 3."
+                    : "ARRAE adds your duties and signs first. You'll get an email."}
               </p>
               <a href={`/api/interns/${i.id}/contract`} className="mt-2 inline-block underline">
                 Download it (PDF)
@@ -198,6 +212,9 @@ async function Overview({ i, role, today }: { i: Internship; role: InternRole; t
           <div className="mt-3">
             <ContractOwnerPanel
               id={i.id}
+              details={NYd(i.detailsAt)}
+              form={form}
+              hasDuties={!!(i.duties ?? "").trim() || i.plan.length > 0}
               studentSigned={NYd(i.studentSignedAt)}
               supervisorSigned={NYd(i.supervisorSignedAt)}
               fiuSigned={NYd(i.fiuSignedAt)}
@@ -209,15 +226,23 @@ async function Overview({ i, role, today }: { i: Internship; role: InternRole; t
         <section className="rounded-lg bg-white p-4 text-sm text-muted ring-1 ring-line">Not an FIU intern, so there is no FIU contract. Tick &ldquo;FIU intern&rdquo; below to add one.</section>
       )}
 
+      <section className="rounded-lg bg-white p-4 ring-1 ring-line lg:col-span-2">
+        <h2 className="font-display text-2xl">Duties and learning outcomes</h2>
+        <p className="mt-1 text-sm text-muted">This fills the duties box on the contract. Each line ticked &ldquo;Board&rdquo; becomes a card on the intern&apos;s board with its due date.</p>
+        <div className="mt-3">
+          <PlanEditor id={i.id} initialDuties={i.duties ?? ""} initialPlan={i.plan} signed={!!i.supervisorSignedAt} start={i.startDate} end={i.endDate} />
+        </div>
+      </section>
+
       <details className="rounded-lg bg-white p-4 ring-1 ring-line lg:col-span-2">
-        <summary className="cursor-pointer font-display text-xl">Edit semester, hours, manager and duties</summary>
+        <summary className="cursor-pointer font-display text-xl">Edit name, semester, hours and manager</summary>
         <div className="mt-4">
           <InternForm
             id={i.id}
             today={today}
             managers={managers.filter((m) => m.email !== i.email)}
             earlier={earlier}
-            initial={{ name: i.name, email: i.email, fiu, semester: i.semester, startDate: i.startDate, endDate: i.endDate, requiredHours: i.requiredHours, managerEmail: i.managerEmail, duties: i.duties ?? "" }}
+            initial={{ name: i.name, email: i.email, fiu, semester: i.semester, startDate: i.startDate, endDate: i.endDate, requiredHours: i.requiredHours, managerEmail: i.managerEmail }}
           />
         </div>
       </details>

@@ -21,7 +21,17 @@ export default async function InternsPage() {
 
   const card = ({ r, p }: (typeof withHours)[number]) => {
     const contract =
-      r.school !== "fiu" ? null : r.supervisorSignedAt ? (r.fiuSignedAt ? "Contract fully signed" : "Contract signed by both of you") : r.studentSignedAt ? "Contract waiting for your signature" : "Contract not signed yet";
+      r.school !== "fiu"
+        ? null
+        : r.studentSignedAt
+          ? r.fiuSignedAt
+            ? "Contract fully signed"
+            : "Contract signed by both of you, with the department"
+          : r.supervisorSignedAt
+            ? "You signed. Waiting for the intern to sign"
+            : r.detailsAt
+              ? "Waiting for you: add duties and sign"
+              : "Waiting for the intern's details and contract";
     return (
       <li key={r.id}>
         <Link href={`/admin/interns/${r.id}${owner ? "" : "?tab=board"}`} className="block rounded-lg bg-white p-4 ring-1 ring-line hover:ring-ink">
@@ -35,7 +45,7 @@ export default async function InternsPage() {
           <div className="mt-2">
             <HoursBar p={{ ...p, logs: undefined } as never} endLabel={dayShort(r.endDate)} compact />
           </div>
-          {owner && contract && <p className={`mt-2 text-xs ${r.studentSignedAt && !r.supervisorSignedAt ? "font-semibold text-amber-800" : "text-muted"}`}>{contract}</p>}
+          {owner && contract && <p className={`mt-2 text-xs ${r.detailsAt && !r.supervisorSignedAt ? "font-semibold text-amber-800" : "text-muted"}`}>{contract}</p>}
         </Link>
       </li>
     );

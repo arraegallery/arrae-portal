@@ -9,6 +9,7 @@ import { dayShort, getSupervisor, hoursProgress, internName, weekOf, type Intern
 import { supabaseAdmin } from "./supabase/server";
 import { clock, hoursLabel } from "./schedule";
 import { fileStore } from "./object-store";
+import { mapForm, type FormMap, type Spot, type TextKey } from "./intern-form-fill";
 
 /**
  * FIU's own fillable internship contract (Department of Art + Art History, "Updated 07/2026"),
@@ -73,111 +74,218 @@ function wrap(text: string, font: PDFFont, size: number, width: number) {
 
 type Rect = { x: number; y: number; width: number; height: number };
 
-/** Fills FIU's form. `evaluation: false` leaves page 2 blank (the intern's copy). */
-async function filledContract(i: Internship, sup: Supervisor, opts: { evaluation: boolean }) {
-  const pdf = await PDFDocument.load(await templateBytes());
+/** The duties box: the description, then the key responsibilities and learning outcomes. */
+export function dutiesText(i: Pick<Internship, "duties" | "plan">) {
+  const desc = (i.duties ?? "").trim();
+  const items = (i.plan ?? []).map((p) => p.text.trim()).filter(Boolean);
+  // Older internships kept one duty per line with no plan: print those as a list.
+  const descLines = desc.split("\n").map((l) => l.trim()).filter(Boolean);
+  const asList = !items.length && descLines.length > 1 && descLines.every((l) => l.length < 160);
+  const body = asList ? descLines.map((l) => `- ${l.replace(/^[-•*]\s*/, "")}`).join("\n") : desc;
+  return [body, items.length ? `Key responsibilities and learning outcomes:\n${items.map((t) => `- ${t}`).join("\n")}` : ""].filter(Boolean).join("\n\n");
+}
+
+/** Writes text into a box, shrinking it to fit. Returns the text when it still didn't fit (it continues on an extra page). */
+function drawInBox(page: PDFPage, rect: Rect, text: string, font: PDFFont, maxSize = 10) {
+  if (!text.trim()) return "";
+  const ink = rgb(0.08, 0.08, 0.08);
+  const pad = 4;
+  let size = maxSize;
+  let lines = wrap(text, font, size, rect.width - 2 * pad);
+  while (size > 6 && lines.length * size * 1.25 > rect.height - 2 * pad) {
+    size -= 0.5;
+    lines = wrap(text, font, size, rect.width - 2 * pad);
+  }
+  const fit = Math.floor((rect.height - 2 * pad) / (size * 1.25));
+  const shown = lines.length > fit ? lines.slice(0, Math.max(1, fit - 1)) : lines;
+  let y = rect.y + rect.height - pad - size;
+  for (const l of shown) {
+    page.drawText(l, { x: rect.x + pad, y, size, font, color: ink });
+    y -= size * 1.25;
+  }
+  if (lines.length > fit) {
+    page.drawText("(continued on the attached page)", { x: rect.x + pad, y, size, font, color: ink });
+    return text;
+  }
+  return "";
+}
+
+async function storedBytes(p: string) {
+  const { data } = await fileStore().download(p);
+  return data ? new Uint8Array(await data.arrayBuffer()) : null;
+}
+
+/** Which form this intern's contract is filled on. */
+async function contractSource(i: Internship): Promise<{ bytes: Uint8Array; kind: "fillable" | "printed"; map?: FormMap }> {
+  if (i.ownContractPath) {
+    const bytes = await storedBytes(i.ownContractPath);
+    if (bytes) {
+      try {
+        const doc = await PDFDocument.load(bytes, { ignoreEncryption: true });
+        const names = doc.getForm().getFields().map((f) => f.getName());
+        if (names.includes("Student Name")) return { bytes, kind: "fillable" };
+        const map = await mapForm(bytes);
+        if (map.found >= 4) return { bytes, kind: "printed", map };
+      } catch {
+        /* unreadable: use the standard form */
+      }
+    }
+  }
+  return { bytes: await templateBytes(), kind: "fillable" };
+}
+
+/** What the portal can fill on an uploaded contract, in plain words (shown to ARRAE and the intern). */
+export async function describeUploadedForm(bytes: Uint8Array) {
+  try {
+    const doc = await PDFDocument.load(bytes, { ignoreEncryption: true });
+    if (doc.getForm().getFields().some((f) => f.getName() === "Student Name")) return { ok: true, note: "Fillable FIU form: the portal fills it in." };
+    const map = await mapForm(bytes);
+    if (map.found < 4) return { ok: false, note: "The portal couldn't find the blanks on this form, so it uses FIU Art + Art History's standard contract instead." };
+    const parts = [
+      Object.keys(map.text).length ? `${Object.keys(map.text).length} blanks` : null,
+      map.duties ? "the duties box" : null,
+      map.supervisorSig || map.studentSig ? "the signature lines" : null,
+      map.evaluation ? "the evaluation" : null,
+    ].filter(Boolean);
+    return { ok: true, note: `The portal fills ${parts.join(", ")} on this form.` };
+  } catch {
+    return { ok: false, note: "That file isn't a readable PDF, so the portal uses FIU Art + Art History's standard contract instead." };
+  }
+}
+
+/** Fills the contract. `evaluation: false` leaves the evaluation out (the intern's copy). */
+async function filledContract(i: Internship, sup: Supervisor, opts: { evaluation: boolean }, override?: Uint8Array) {
+  const src = override ? { bytes: override, kind: "printed" as const, map: await mapForm(override) } : await contractSource(i);
+  const pdf = await PDFDocument.load(src.bytes, { ignoreEncryption: true });
   const form = pdf.getForm();
   const helv = await pdf.embedFont(StandardFonts.Helvetica);
   const pages = pdf.getPages();
   const ink = rgb(0.08, 0.08, 0.08);
-
-  const fieldRect = (name: string): { page: PDFPage; rect: Rect } | null => {
-    try {
-      const f = form.getField(name);
-      const w = f.acroField.getWidgets()[0];
-      const pRef = w.P();
-      const page = pages.find((p) => p.ref === pRef) ?? pages[name.endsWith("_2") || name === "Date_5" || name.startsWith("Internship Supervisors") ? 1 : 0];
-      return { page, rect: w.getRectangle() };
-    } catch {
-      return null;
-    }
-  };
-  const setText = (name: string, value: string | null | undefined) => {
-    try {
-      const f = form.getTextField(name);
-      f.setFontSize(name === "Institution Address" ? 8 : 10);
-      f.setText(pdfSafe(value ?? ""));
-    } catch {
-      // A newer FIU form may rename a field; leave it blank rather than fail.
-    }
-  };
-  const drawBox = (name: string, text: string, maxSize = 10) => {
-    const at = fieldRect(name);
-    if (!at || !text.trim()) return "";
-    const { page, rect } = at;
-    const pad = 4;
-    let size = maxSize;
-    let lines = wrap(text, helv, size, rect.width - 2 * pad);
-    while (size > 6 && lines.length * size * 1.25 > rect.height - 2 * pad) {
-      size -= 0.5;
-      lines = wrap(text, helv, size, rect.width - 2 * pad);
-    }
-    const fit = Math.floor((rect.height - 2 * pad) / (size * 1.25));
-    const shown = lines.length > fit ? lines.slice(0, Math.max(1, fit - 1)) : lines;
-    let y = rect.y + rect.height - pad - size;
-    for (const l of shown) {
-      page.drawText(l, { x: rect.x + pad, y, size, font: helv, color: ink });
-      y -= size * 1.25;
-    }
-    if (lines.length > fit) {
-      page.drawText("(continued on the attached page)", { x: rect.x + pad, y, size, font: helv, color: ink });
-      return text;
-    }
-    return "";
-  };
-  const drawSignature = async (name: string, dataUrl: string | null | undefined) => {
-    const at = fieldRect(name);
-    if (!at || !dataUrl) return;
-    const png = await pdf.embedPng(Buffer.from(dataUrl.split(",")[1], "base64"));
-    const h = at.rect.height + 10;
-    const scale = Math.min((at.rect.width - 8) / png.width, h / png.height);
-    at.page.drawImage(png, { x: at.rect.x + 4, y: at.rect.y - 2, width: png.width * scale, height: png.height * scale });
-  };
-
-  // Course and credits
-  if (i.course && COURSES.some((c) => c.id === i.course)) {
-    try {
-      form.getCheckBox(i.course).check();
-    } catch {
-      /* field missing on a newer form */
-    }
-  }
-  const creditField = i.credits === 0 ? "undefined" : i.credits === 3 ? "undefined_2" : i.credits === 6 ? "undefined_3" : null;
-  if (creditField) setText(creditField, "X");
-
-  setText("Student Name", i.name);
-  setText("Panther ID", i.pantherId);
-  setText("Student Email", i.studentEmail || i.email);
-  setText("Internship Semester", i.semester);
-  setText("Institution", sup.institution);
-  setText("Institution Address", sup.address);
-  setText("Supervisor Name", sup.name);
-  setText("Supervisor Job Title", sup.title);
-  setText("Phone", sup.phone);
-  setText("Email", sup.email);
-  const dutiesText = (i.duties ?? "")
-    .split("\n")
-    .map((l) => l.trim())
-    .filter(Boolean)
-    .map((l) => `- ${l.replace(/^[-•*]\s*/, "")}`)
-    .join("\n");
-  const dutiesOverflow = drawBox("Brief description of the internship duties  responsibilitiesRow1", dutiesText, 10);
-  setText("Date", usDate(i.supervisorSignedAt));
-  setText("Date_2", usDate(i.studentSignedAt));
-  await drawSignature("Supervisor Signature", i.supervisorSignature);
-  await drawSignature("Student Signature", i.studentSignature);
-
+  const duties = dutiesText(i);
+  const evalText = opts.evaluation ? (i.evaluation ?? "").trim() : "";
+  let dutiesOverflow = "";
   let evalOverflow = "";
-  if (opts.evaluation && i.evaluation?.trim()) {
-    evalOverflow = drawBox("Internship Supervisors EvaluationRow1", i.evaluation, 10.5);
-    if (i.evaluationSignedAt) {
-      await drawSignature("Supervisor Signature_2", i.evaluationSignature);
-      setText("Date_5", usDate(i.evaluationSignedAt));
-    }
-  }
-  form.flatten();
 
-  // Anything too long for FIU's boxes continues on an extra page after the form.
+  const signatureAt = async (page: PDFPage, x: number, bottom: number, maxW: number, maxH: number, dataUrl: string | null | undefined) => {
+    if (!dataUrl) return;
+    const png = await pdf.embedPng(Buffer.from(dataUrl.split(",")[1], "base64"));
+    const scale = Math.min(maxW / png.width, maxH / png.height);
+    page.drawImage(png, { x, y: bottom, width: png.width * scale, height: png.height * scale });
+  };
+
+  if (src.kind === "printed" && src.map) {
+    // A department form that isn't fillable: write next to its printed labels.
+    const m = src.map;
+    const values: Record<TextKey, string | null | undefined> = {
+      name: i.name,
+      pantherId: i.pantherId,
+      studentEmail: i.studentEmail || i.email,
+      phone: i.phone,
+      semester: i.semester,
+      course: i.course,
+      institution: sup.institution,
+      address: sup.address,
+      supName: sup.name,
+      supTitle: sup.title,
+      supPhone: sup.phone,
+      supEmail: sup.email,
+    };
+    for (const [k, spot] of Object.entries(m.text) as [TextKey, Spot][]) {
+      const v = pdfSafe(values[k] ?? "");
+      if (!v || !pages[spot.page]) continue;
+      let size = 10;
+      while (size > 6.5 && helv.widthOfTextAtSize(v, size) > spot.width) size -= 0.5;
+      let out = v;
+      while (out.length > 1 && helv.widthOfTextAtSize(out, size) > spot.width) out = out.slice(0, -1);
+      pages[spot.page].drawText(out, { x: spot.x, y: spot.y, size, font: helv, color: ink });
+    }
+    if (m.duties && pages[m.duties.page]) dutiesOverflow = drawInBox(pages[m.duties.page], m.duties, duties, helv, 10);
+    const sign = async (spot: FormMap["supervisorSig"], sig: string | null | undefined, at: Date | null | undefined) => {
+      if (!spot || !pages[spot.page] || !sig) return;
+      await signatureAt(pages[spot.page], spot.x, spot.y, Math.max(40, spot.width), 26, sig);
+      if (spot.date && at) pages[spot.page].drawText(usDate(at), { x: spot.date.x, y: spot.date.y, size: 10, font: helv, color: ink });
+    };
+    await sign(m.supervisorSig, i.supervisorSignature, i.supervisorSignedAt);
+    await sign(m.studentSig, i.studentSignature, i.studentSignedAt);
+    if (evalText && m.evaluation && pages[m.evaluation.page]) {
+      evalOverflow = drawInBox(pages[m.evaluation.page], m.evaluation, evalText, helv, 10.5);
+      if (i.evaluationSignedAt) await sign(m.evaluationSig, i.evaluationSignature, i.evaluationSignedAt);
+    } else if (evalText) evalOverflow = evalText;
+    try {
+      form.flatten();
+    } catch {
+      /* no form */
+    }
+  } else {
+    // FIU Art + Art History's fillable form (or a fillable department form with the same field names).
+    const fieldRect = (name: string): { page: PDFPage; rect: Rect } | null => {
+      try {
+        const f = form.getField(name);
+        const w = f.acroField.getWidgets()[0];
+        const pRef = w.P();
+        const page = pages.find((p) => p.ref === pRef) ?? pages[name.endsWith("_2") || name === "Date_5" || name.startsWith("Internship Supervisors") ? 1 : 0];
+        return { page, rect: w.getRectangle() };
+      } catch {
+        return null;
+      }
+    };
+    const setText = (name: string, value: string | null | undefined) => {
+      try {
+        const f = form.getTextField(name);
+        f.setFontSize(name === "Institution Address" ? 8 : 10);
+        f.setText(pdfSafe(value ?? ""));
+      } catch {
+        // A newer FIU form may rename a field; leave it blank rather than fail.
+      }
+    };
+    const drawBox = (name: string, text: string, maxSize = 10) => {
+      const at = fieldRect(name);
+      return at ? drawInBox(at.page, at.rect, text, helv, maxSize) : text;
+    };
+    const drawSignature = async (name: string, dataUrl: string | null | undefined) => {
+      const at = fieldRect(name);
+      if (!at || !dataUrl) return;
+      await signatureAt(at.page, at.rect.x + 4, at.rect.y - 2, at.rect.width - 8, at.rect.height + 10, dataUrl);
+    };
+
+    // Course and credits
+    if (i.course && COURSES.some((c) => c.id === i.course)) {
+      try {
+        form.getCheckBox(i.course).check();
+      } catch {
+        /* field missing on a newer form */
+      }
+    }
+    const creditField = i.credits === 0 ? "undefined" : i.credits === 3 ? "undefined_2" : i.credits === 6 ? "undefined_3" : null;
+    if (creditField) setText(creditField, "X");
+
+    setText("Student Name", i.name);
+    setText("Panther ID", i.pantherId);
+    setText("Student Email", i.studentEmail || i.email);
+    setText("Internship Semester", i.semester);
+    setText("Institution", sup.institution);
+    setText("Institution Address", sup.address);
+    setText("Supervisor Name", sup.name);
+    setText("Supervisor Job Title", sup.title);
+    setText("Phone", sup.phone);
+    setText("Email", sup.email);
+    dutiesOverflow = drawBox("Brief description of the internship duties  responsibilitiesRow1", duties, 10);
+    setText("Date", usDate(i.supervisorSignedAt));
+    setText("Date_2", usDate(i.studentSignedAt));
+    await drawSignature("Supervisor Signature", i.supervisorSignature);
+    await drawSignature("Student Signature", i.studentSignature);
+
+    if (evalText) {
+      evalOverflow = drawBox("Internship Supervisors EvaluationRow1", evalText, 10.5);
+      if (i.evaluationSignedAt) {
+        await drawSignature("Supervisor Signature_2", i.evaluationSignature);
+        setText("Date_5", usDate(i.evaluationSignedAt));
+      }
+    }
+    form.flatten();
+  }
+
+  // Anything too long for the form's boxes continues on an extra page after the form.
   for (const [title, text] of [
     ["Brief description of the internship duties & responsibilities (continued)", dutiesOverflow],
     ["Internship Supervisor's Evaluation (continued)", evalOverflow],
@@ -253,18 +361,20 @@ class Writer {
   }
 }
 
+/** For checking how a department's printed form comes out (scripts and tests). */
+export async function contractOnForm(i: Internship, form: Uint8Array, copy: "owner" | "intern") {
+  return (await filledContract(i, await getSupervisor(), { evaluation: copy === "owner" }, form)).save();
+}
+
 /** Just FIU's contract (2 pages). The owner copy includes the evaluation. */
 export async function contractPdf(i: Internship, copy: "owner" | "intern") {
   const pdf = await filledContract(i, await getSupervisor(), { evaluation: copy === "owner" });
-  pdf.setTitle(`FIU internship contract - ${i.name}`);
+  pdf.setTitle(`Internship contract - ${i.name}`);
   pdf.setAuthor("ARRAE Gallery");
   return pdf.save();
 }
 
-async function download(p: string) {
-  const { data } = await fileStore().download(p);
-  return data ? new Uint8Array(await data.arrayBuffer()) : null;
-}
+const download = storedBytes;
 
 /**
  * The whole end-of-semester packet: FIU's contract (with the evaluation on the owner copy),

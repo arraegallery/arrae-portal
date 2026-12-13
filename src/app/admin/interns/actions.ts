@@ -8,7 +8,7 @@ import { adminEmails } from "@/lib/auth";
 import { cleanSignature, getGallerySigner } from "@/lib/agreement";
 import { IMAGE_BUCKET } from "@/lib/images";
 import { CARD_STATUSES, COURSES, CREDIT_OPTIONS, type CardStatus } from "@/lib/intern-kinds";
-import { saveTemplatePath } from "@/lib/intern-pdf";
+import { describeUploadedForm, saveTemplatePath } from "@/lib/intern-pdf";
 import {
   dayLong,
   internAs,
@@ -50,7 +50,6 @@ export type InternInput = {
   endDate: string;
   requiredHours: number;
   managerEmail: string | null;
-  duties: string;
 };
 
 function checkInput(v: InternInput) {
@@ -99,7 +98,6 @@ export async function addIntern(v: InternInput & { welcome: boolean }) {
         endDate: v.endDate,
         requiredHours: Math.round(v.requiredHours * 10) / 10,
         managerEmail: manager,
-        duties: clip(v.duties, 4000),
         createdBy: actor,
       })
       .returning();
@@ -126,7 +124,6 @@ export async function updateInternship(id: string, v: InternInput) {
         endDate: v.endDate,
         requiredHours: Math.round(v.requiredHours * 10) / 10,
         managerEmail: manager,
-        duties: clip(v.duties, 4000),
       })
       .where(eq(s.internships.id, id));
     refresh(id);
@@ -174,22 +171,24 @@ export async function savedOwnerSignature() {
   return (await getGallerySigner()).signature;
 }
 
-/** The supervisor signs page 1 of FIU's contract. */
+/** ARRAE signs the contract once the duties are in. Then it goes to the intern to sign and send to their department. */
 export async function signContractAsSupervisor(id: string, signature: string) {
   return asResult(async () => {
     const { internship: i, email } = await internAs(id, ["owner"]);
     if (i.school !== "fiu") throw new Error("This internship has no FIU contract");
-    if (!i.studentSignedAt) throw new Error("The intern hasn't signed yet");
+    if (!i.detailsAt) throw new Error("The intern hasn't filled in their details yet");
+    if (!(i.duties ?? "").trim() && !i.plan.length) throw new Error("Add the duties and learning outcomes first (step 2)");
     const sig = cleanSignature(signature);
     if (!sig) throw new Error("Draw your signature first");
     await db.update(s.internships).set({ supervisorSignature: sig, supervisorSignedAt: new Date(), supervisorSignedBy: email }).where(eq(s.internships.id, id));
-    await notifyEmail([i.email], {
-      subject: "Your FIU internship contract is signed",
-      heading: "Your contract is signed",
-      body: `Hi ${internName(i)},\n\nARRAE has signed your FIU internship contract. You can download a copy from "My internship" in the portal. FIU's faculty and department chair still need to approve it before your internship starts.`,
-      buttonLabel: "Open My internship",
-      buttonUrl: internUrl(i, "intern"),
-    });
+    if (!i.studentSignedAt)
+      await notifyEmail([i.email], {
+        subject: "Your internship contract is ready to sign",
+        heading: "Your contract is ready",
+        body: `Hi ${internName(i)},\n\nARRAE filled in your internship contract with your duties and learning outcomes and signed it.\n\n1. Open "My internship" in the portal.\n2. Check the contract, then draw your signature and click "Sign the contract".\n3. Click "Download my contract" and email the PDF to your professor or department for their signatures.\n\nYour tasks for the semester are already on your Board, with their due dates.`,
+        buttonLabel: "Sign my contract",
+        buttonUrl: internUrl(i, "intern"),
+      });
     refresh(id);
   });
 }
@@ -275,7 +274,7 @@ export type MyDetails = { pantherId: string; studentEmail: string; phone: string
 
 export async function saveMyDetails(id: string, v: MyDetails) {
   return asResult(async () => {
-    const { internship: i } = await internAs(id, ["intern", "owner"]);
+    const { internship: i, role } = await internAs(id, ["intern", "owner"]);
     if (i.studentSignedAt) throw new Error("Your contract is already signed. Ask ARRAE if something needs changing.");
     if (i.school === "fiu") {
       if (!/^\d{7}$/.test(v.pantherId.trim())) throw new Error("Your Panther ID is the 7-digit number on your FIU card");
@@ -295,6 +294,16 @@ export async function saveMyDetails(id: string, v: MyDetails) {
         detailsAt: new Date(),
       })
       .where(eq(s.internships.id, id));
+    if (!i.detailsAt && i.school === "fiu" && role === "intern")
+      await notifyEmail(arraeRecipients(), {
+        subject: `${i.name} filled in their internship details`,
+        heading: "Ready for duties and learning outcomes",
+        body: `${i.name} filled in their details for ${i.semester}.${
+          i.ownContractPath ? " They also uploaded their department's internship contract." : " They haven't uploaded a department contract (yet), so the portal uses FIU Art + Art History's standard form."
+        }\n\nNext: open their page, add the duties and learning outcomes, and sign. The portal then sends the contract back to them to sign and send to their department.`,
+        buttonLabel: "Add duties and sign",
+        buttonUrl: internUrl(i, "staff"),
+      });
     refresh(id);
   });
 }
@@ -303,18 +312,145 @@ export async function signContractAsIntern(id: string, signature: string) {
   return asResult(async () => {
     const { internship: i } = await internAs(id, ["intern"]);
     if (!i.detailsAt) throw new Error("Fill in your details first");
+    if (!i.supervisorSignedAt) throw new Error("ARRAE hasn't added your duties and signed yet. You'll get an email when it's ready.");
     const sig = cleanSignature(signature);
     if (!sig) throw new Error("Draw your signature first");
     await db.update(s.internships).set({ studentSignature: sig, studentSignedAt: new Date() }).where(eq(s.internships.id, id));
     await notifyEmail(arraeRecipients(), {
-      subject: `${i.name} signed their FIU internship contract`,
-      heading: "Ready for your signature",
-      body: `${i.name} filled in their FIU details and signed the internship contract for ${i.semester}.\n\nOpen their page, check the details and duties, and sign as the supervisor. Then download the contract for FIU.`,
-      buttonLabel: "Review and sign",
+      subject: `${i.name} signed their internship contract`,
+      heading: "Contract signed by the intern",
+      body: `${i.name} signed the internship contract for ${i.semester}. They were asked to download it and send it to their department.\n\nWhen the department sends back the fully signed copy, you can upload it on their page (optional).`,
+      buttonLabel: "Open their page",
       buttonUrl: internUrl(i, "staff"),
     });
     refresh(id);
   });
+}
+
+/* ---------------- The department's own contract ---------------- */
+
+export async function prepareOwnContractUpload(id: string, fileName: string, size: number) {
+  return asResult(async () => {
+    await internAs(id, ["intern", "owner"]);
+    if (!/\.pdf$/i.test(fileName)) throw new Error("Upload the contract as a PDF");
+    return slot(`interns/${id}/form`, fileName, size);
+  });
+}
+
+/** Saves (or removes) the blank contract the intern's department uses, and tells ARRAE. */
+export async function saveOwnContract(id: string, storagePath: string | null, fileName?: string) {
+  return asResult(async () => {
+    const { internship: i, role } = await internAs(id, ["intern", "owner"]);
+    if (i.supervisorSignedAt) throw new Error("The contract is already signed. Ask ARRAE to remove their signature first if the form has to change.");
+    if (storagePath && !storagePath.startsWith(`interns/${id}/form/`)) throw new Error("That upload doesn't belong to this intern");
+    if (i.ownContractPath && i.ownContractPath !== storagePath) await fileStore().remove([i.ownContractPath]).catch(() => undefined);
+    let note: string | null = null;
+    let usable = true;
+    if (storagePath) {
+      const { data } = await fileStore().download(storagePath);
+      const d = data ? await describeUploadedForm(new Uint8Array(await data.arrayBuffer())) : { ok: false, note: "The file didn't upload." };
+      note = d.note;
+      usable = d.ok;
+    }
+    await db
+      .update(s.internships)
+      .set({
+        ownContractPath: storagePath,
+        ownContractName: storagePath ? clip(fileName, 200) : null,
+        ownContractAt: storagePath ? new Date() : null,
+        ownContractNote: note,
+      })
+      .where(eq(s.internships.id, id));
+    if (storagePath && role === "intern" && i.detailsAt)
+      await notifyEmail(arraeRecipients(), {
+        subject: `${i.name} uploaded their internship contract`,
+        heading: "Contract uploaded",
+        body: `${i.name} uploaded their department's internship contract for ${i.semester}${i.detailsAt ? " and filled in their details" : ""}.\n\n${note ?? ""}\n\nNext: open their page, add the duties and learning outcomes, and sign. The portal then sends the contract back to them to sign and send to their department.`,
+        buttonLabel: "Add duties and sign",
+        buttonUrl: internUrl(i, "staff"),
+      });
+    refresh(id);
+    return { note, usable };
+  });
+}
+
+/* ---------------- Duties and learning outcomes (owner) ---------------- */
+
+export type PlanItem = { key: string; text: string; due: string | null; board: boolean };
+
+/**
+ * Saves the description and the key responsibilities / learning outcomes. Each item with "On the board"
+ * becomes a card with its due date; untick it (or delete the line) and an untouched card goes away.
+ */
+export async function savePlan(id: string, v: { duties: string; plan: PlanItem[] }) {
+  return asResult(async () => {
+    const { internship: i, email } = await internAs(id, ["owner"]);
+    const plan = (v.plan ?? [])
+      .map((p) => ({
+        key: /^[\w-]{4,40}$/.test(p.key ?? "") ? p.key : crypto.randomUUID().slice(0, 8),
+        text: String(p.text ?? "").trim().slice(0, 300),
+        due: isDate(p.due) ? p.due : null,
+        board: !!p.board,
+      }))
+      .filter((p) => p.text)
+      .slice(0, 40);
+    if (new Set(plan.map((p) => p.key)).size !== plan.length) throw new Error("Please reload the page and try again");
+    await db.update(s.internships).set({ duties: clip(v.duties, 4000), plan }).where(eq(s.internships.id, id));
+    const added = await syncPlanCards(i, plan, email);
+    if (added.length)
+      await notifyEmail([i.email], {
+        subject: added.length === 1 ? `New task: ${added[0].title}` : `${added.length} new tasks on your board`,
+        heading: "New on your board",
+        body: `Hi ${internName(i)},\n\nARRAE added ${added.length === 1 ? "a task" : `${added.length} tasks`} to your internship board:\n\n${added
+          .map((c) => `- ${c.title}${c.dueDate ? ` (due ${dayLong(c.dueDate)})` : ""}`)
+          .join("\n")}`,
+        buttonLabel: "Open the board",
+        buttonUrl: internUrl(i, "intern", "board"),
+      });
+    refresh(id);
+    return { added: added.length };
+  });
+}
+
+async function syncPlanCards(i: Internship, plan: PlanItem[], actor: string) {
+  const cards = await db.select().from(s.internCards).where(eq(s.internCards.internshipId, i.id));
+  const byKey = new Map(cards.filter((c) => c.planKey).map((c) => [c.planKey!, c]));
+  const added: { title: string; dueDate: string | null }[] = [];
+  let top = Math.max(0, ...cards.map((c) => c.sort));
+  for (const p of plan) {
+    const card = byKey.get(p.key);
+    byKey.delete(p.key);
+    if (!p.board) {
+      if (card) await dropPlanCard(card);
+      continue;
+    }
+    if (card) {
+      if (card.title !== p.text || card.dueDate !== p.due)
+        await db
+          .update(s.internCards)
+          .set({
+            title: p.text,
+            dueDate: p.due,
+            updatedAt: new Date(),
+            ...(card.dueDate !== p.due ? { remindedSoonAt: null, remindedDueAt: null, remindedLateAt: null } : {}),
+          })
+          .where(eq(s.internCards.id, card.id));
+    } else {
+      await db.insert(s.internCards).values({ id: newId("card"), internshipId: i.id, title: p.text, dueDate: p.due, planKey: p.key, sort: ++top, createdBy: actor });
+      added.push({ title: p.text, dueDate: p.due });
+    }
+  }
+  for (const card of byKey.values()) await dropPlanCard(card);
+  return added;
+}
+
+/** A card whose line was removed: delete it if nobody worked on it, otherwise keep it as a normal card. */
+async function dropPlanCard(card: typeof s.internCards.$inferSelect) {
+  const [file] = await db.select({ id: s.internFiles.id }).from(s.internFiles).where(eq(s.internFiles.cardId, card.id)).limit(1);
+  const [comment] = await db.select({ id: s.internComments.id }).from(s.internComments).where(eq(s.internComments.cardId, card.id)).limit(1);
+  const [log] = await db.select({ id: s.hourLogs.id }).from(s.hourLogs).where(eq(s.hourLogs.cardId, card.id)).limit(1);
+  if (card.status === "todo" && !file && !comment && !log) await db.delete(s.internCards).where(eq(s.internCards.id, card.id));
+  else await db.update(s.internCards).set({ planKey: null }).where(eq(s.internCards.id, card.id));
 }
 
 export async function saveJournal(id: string, weekStart: string, body: string) {
@@ -542,15 +678,22 @@ export async function copyFromInternship(targetId: string, sourceId: string) {
     const cards = await db.select().from(s.internCards).where(eq(s.internCards.internshipId, sourceId));
     const [tgt] = await db.select().from(s.internships).where(eq(s.internships.id, targetId));
     if (!tgt.duties && src?.duties) await db.update(s.internships).set({ duties: src.duties }).where(eq(s.internships.id, targetId));
-    if (cards.length)
+    if (!tgt.plan.length && src?.plan.length) {
+      // Same lines, fresh keys, no dates yet: the owner sets this semester's dates.
+      const plan = src.plan.map((p) => ({ ...p, key: crypto.randomUUID().slice(0, 8), due: null }));
+      await db.update(s.internships).set({ plan }).where(eq(s.internships.id, targetId));
+      await syncPlanCards(tgt, plan, email);
+    }
+    const loose = cards.filter((c) => !c.planKey);
+    if (loose.length)
       await db.insert(s.internCards).values(
-        cards.map((c, n) => ({
+        loose.map((c, n) => ({
           id: newId("card"),
           internshipId: targetId,
           title: c.title,
           description: c.description,
           checklist: c.checklist.map((x) => ({ ...x, done: false })),
-          sort: n + 1,
+          sort: 100 + n,
           createdBy: email,
         })),
       );

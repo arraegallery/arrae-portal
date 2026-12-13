@@ -6,6 +6,7 @@ export const COURSES = [
   { id: "PGY4940", label: "PGY4940 (undergraduate)" },
   { id: "ARH5940", label: "ARH5940 (graduate)" },
   { id: "ART5940", label: "ART5940 (graduate)" },
+  { id: "GRA4940", label: "GRA4940 Graphic Design (undergraduate)" },
 ] as const;
 
 /** FIU's table: credits and the hours they require. 0 credits = variable hours. */
