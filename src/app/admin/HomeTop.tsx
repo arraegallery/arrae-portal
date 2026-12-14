@@ -8,9 +8,9 @@ const days = (from: string, to: string) => Math.round((new Date(`${to}T00:00:00Z
 export async function HomeTop({ email }: { email: string }) {
   const [unread, fresh, shows] = await Promise.all([getUnreadCount(), getNewSubmissionCount(email), getAllShowOverviews()]);
   const today = galleryToday();
-  const onView = shows.filter((o) => o.current === "close" && (!o.show.closesOn || o.show.closesOn >= today)).sort((a, b) => b.facts.selected - a.facts.selected)[0];
+  const onView = shows.filter((o) => o.current === "close" && !o.past).sort((a, b) => b.facts.selected - a.facts.selected)[0];
   const open = shows.filter((o) => o.show.openForSubmissions).sort((a, b) => (a.show.applicationDeadline ?? "9").localeCompare(b.show.applicationDeadline ?? "9"))[0];
-  const installing = shows.find((o) => o.current === "install");
+  const installing = shows.find((o) => o.current === "install" && !o.past);
 
   const tiles: { label: string; value: number | string; unit?: string; sub: string; href: string; accent?: boolean }[] = [
     { label: "Unread messages", value: unread, sub: unread ? "Artists waiting on a reply" : "You're all caught up", href: "/admin/inbox", accent: unread > 0 },
