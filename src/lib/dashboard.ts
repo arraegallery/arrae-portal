@@ -14,6 +14,9 @@ export const MODULES = [
   { id: "activity", label: "Recent portal activity", href: "" },
   { id: "submissions", label: "New submissions", href: "/admin/new" },
   { id: "dates", label: "Shows & deadlines", href: "/admin/s" },
+  { id: "fin-payouts", label: "Artist payouts", href: "/admin/finance" },
+  { id: "fin-sales", label: "Sales", href: "/admin/finance/sales" },
+  { id: "fin-bank", label: "Bank", href: "/admin/finance/bank" },
 ] as const;
 export type ModuleId = (typeof MODULES)[number]["id"];
 /** Messages and the two calendars first (Anai, Nov 26); show cards live on the Shows page. */

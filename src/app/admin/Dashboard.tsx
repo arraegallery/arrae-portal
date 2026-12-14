@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useMemo, useState, useTransition } from "react";
 import type { DashboardData, DashItem } from "@/lib/dashboard";
+import type { FinanceCards } from "@/lib/finance/dashboard";
 import { saveDashboardLayout } from "./dashboard-actions";
 
 type Mod = { id: string; label: string; href: string };
@@ -51,12 +52,14 @@ function useLocal<T extends string>(key: string, initial: T) {
 export function Dashboard({
   layout: initial,
   data,
+  finance = {},
   modules,
   top,
   hello = "Welcome back",
 }: {
   layout: (string | null)[];
   data: DashboardData;
+  finance?: FinanceCards;
   modules: Mod[];
   /** Shown above the cards: the shows and what needs you. */
   top?: React.ReactNode;
@@ -112,6 +115,9 @@ export function Dashboard({
               {mod?.id === "activity" && <ActivityModule rows={data.activity} />}
               {mod?.id === "submissions" && <SubmissionsModule rows={data.submissions} />}
               {mod?.id === "dates" && <DatesModule rows={data.dates} today={data.today} />}
+              {mod?.id === "fin-payouts" && <PayoutsModule p={finance.payouts} />}
+              {mod?.id === "fin-sales" && <SalesModule p={finance.sales} />}
+              {mod?.id === "fin-bank" && <BankModule p={finance.bank} />}
             </Card>
           );
         })}
@@ -414,5 +420,123 @@ function DatesModule({ rows, today }: { rows: DashItem[]; today: string }) {
         );
       })}
     </ul>
+  );
+}
+
+const usd = (n: number) => n.toLocaleString("en-US", { style: "currency", currency: "USD" });
+
+function Stat({ label, value, tone }: { label: string; value: string; tone?: string }) {
+  return (
+    <div className="rounded-2xl bg-white/70 px-3 py-2 ring-1 ring-black/5">
+      <p className="text-[11px] uppercase tracking-wide text-muted">{label}</p>
+      <p className={`font-display text-xl ${tone ?? ""}`}>{value}</p>
+    </div>
+  );
+}
+
+function PayoutsModule({ p }: { p?: FinanceCards["payouts"] }) {
+  if (!p) return <Empty>Loading… reload the page if this stays.</Empty>;
+  return (
+    <div className="space-y-2 px-4">
+      <div className="grid grid-cols-2 gap-2">
+        <Stat label="Due now" value={usd(p.dueNow)} tone={p.dueNow > 0 ? "text-coral" : ""} />
+        <Stat label="Coming due" value={usd(p.later)} />
+      </div>
+      {!p.rows.length ? (
+        <Empty>Nobody is owed anything right now.</Empty>
+      ) : (
+        <ul className="-mx-3 space-y-0.5">
+          {p.rows.map((r) => (
+            <li key={r.artistId}>
+              <Link href="/admin/finance" className="flex items-center gap-3 rounded-2xl px-3 py-2 hover:bg-white/80">
+                <span className={`h-2 w-2 shrink-0 rounded-full ${r.overdue ? "bg-coral" : "bg-ink/20"}`} />
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-sm">{r.name}</span>
+                  <span className="block text-xs text-muted">{r.overdue ? "Due now" : r.dueOn ? `Due ${dayLabel(r.dueOn)}` : ""}</span>
+                </span>
+                <span className="shrink-0 text-sm font-medium">{usd(r.amount)}</span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+function SalesModule({ p }: { p?: FinanceCards["sales"] }) {
+  if (!p) return <Empty>Loading… reload the page if this stays.</Empty>;
+  return (
+    <div className="space-y-2 px-4">
+      <div className="grid grid-cols-2 gap-2">
+        <Stat label={`${monthLabel(p.month).split(" ")[0]} so far`} value={usd(p.thisMonth)} />
+        <Stat label="Last month" value={usd(p.lastMonth)} />
+      </div>
+      <p className="px-1 text-xs text-muted">
+        {p.count} sale{p.count === 1 ? "" : "s"} this month, before tax
+      </p>
+      {!p.rows.length ? (
+        <Empty>No sales yet. Press Refresh from Shopify on the Finance page.</Empty>
+      ) : (
+        <ul className="-mx-3 space-y-0.5">
+          {p.rows.map((r) => (
+            <li key={r.id}>
+              <Link href="/admin/finance/sales" className="flex items-center gap-3 rounded-2xl px-3 py-2 hover:bg-white/80">
+                <span className="w-14 shrink-0 text-xs text-muted">{toDate(r.date).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" })}</span>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-sm">{r.title}</span>
+                  <span className="block truncate text-xs text-muted">{r.artist ?? "No artist yet"}</span>
+                </span>
+                <span className="shrink-0 text-sm">{usd(r.net)}</span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+function BankModule({ p }: { p?: FinanceCards["bank"] }) {
+  if (!p) return <Empty>Loading… reload the page if this stays.</Empty>;
+  if (!p.accounts.length) return <Empty>No bank linked yet. Open Finance → Bank to connect Chase.</Empty>;
+  return (
+    <div className="space-y-2 px-4">
+      <div className="grid grid-cols-2 gap-2">
+        <Stat label="In this month" value={usd(p.moneyIn)} tone="text-emerald-700" />
+        <Stat label="Out this month" value={usd(p.moneyOut)} />
+      </div>
+      <ul className="space-y-0.5 px-1 text-sm">
+        {p.accounts.map((a) => (
+          <li key={a.id} className="flex items-baseline justify-between gap-2">
+            <span className="truncate">
+              {a.name}
+              {a.mask && <span className="text-muted"> ··{a.mask}</span>}
+              {a.lastError && <span className="ml-1 text-xs text-rose-700">needs attention</span>}
+            </span>
+            <span className="shrink-0 font-medium">{a.balance == null ? "" : usd(a.balance)}</span>
+          </li>
+        ))}
+      </ul>
+      {p.unsorted > 0 && (
+        <Link href="/admin/finance/bank?show=unsorted" className="block rounded-xl bg-amber-50 px-3 py-1.5 text-xs text-amber-900 ring-1 ring-amber-200">
+          {p.unsorted} transaction{p.unsorted === 1 ? "" : "s"} this month need a category →
+        </Link>
+      )}
+      <ul className="-mx-3 space-y-0.5">
+        {p.rows.map((r) => (
+          <li key={r.id}>
+            <Link href="/admin/finance/bank" className="flex items-center gap-3 rounded-2xl px-3 py-1.5 hover:bg-white/80">
+              <span className="w-14 shrink-0 text-xs text-muted">{toDate(r.date).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" })}</span>
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-sm">{r.description}</span>
+                <span className="block truncate text-xs text-muted">{r.category ?? "Not sorted yet"}</span>
+              </span>
+              <span className={`shrink-0 text-sm ${r.amount > 0 ? "text-emerald-700" : ""}`}>{r.amount > 0 ? `+${usd(r.amount)}` : usd(r.amount)}</span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }
