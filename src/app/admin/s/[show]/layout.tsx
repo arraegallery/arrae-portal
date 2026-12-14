@@ -4,6 +4,7 @@ import { getShows } from "@/lib/queries";
 import { getShowOverview } from "@/lib/show-stage";
 import { requireOwner } from "@/lib/team";
 import { ShowSwitcher, StageTabs } from "./StageNav";
+import { CloseShowButton } from "./CloseShowButton";
 
 const fmt = (d: string | null) => (d ? new Date(`${d}T12:00:00Z`).toLocaleDateString("en-US", { timeZone: "UTC", month: "short", day: "numeric", year: "numeric" }) : null);
 
@@ -13,7 +14,7 @@ export default async function ShowLayout({ children, params }: { children: React
   const { show: id } = await params;
   const [o, shows] = await Promise.all([getShowOverview(id), getShows()]);
   if (!o) notFound();
-  const { show, facts, current } = o;
+  const { show, facts, current, past, markedClosed } = o;
   const dates = [
     show.applicationDeadline && `Submissions due ${fmt(show.applicationDeadline)}`,
     show.opensOn && `Opens ${fmt(show.opensOn)}`,
@@ -38,6 +39,8 @@ export default async function ShowLayout({ children, params }: { children: React
                 <span className="rounded-full bg-white px-2.5 py-0.5 text-[11px] text-ink/70 ring-1 ring-black/5">{show.type}</span>
                 {show.openForSubmissions && <span className="rounded-full bg-coral/20 px-2.5 py-0.5 text-[11px] font-medium text-coral-deep ring-1 ring-coral/30">Open to submissions</span>}
                 {show.decisionsReleased && <span className="rounded-full bg-white px-2.5 py-0.5 text-[11px] text-muted ring-1 ring-black/5">Decisions released</span>}
+                {past && <span className="rounded-full bg-ink/80 px-2.5 py-0.5 text-[11px] text-white">Closed</span>}
+                {(markedClosed || !past) && <CloseShowButton showId={show.id} closed={markedClosed} />}
               </p>
               <div className="mt-2 flex flex-wrap items-center gap-3">
                 <h1 className="font-display text-4xl sm:text-5xl">{show.name}</h1>

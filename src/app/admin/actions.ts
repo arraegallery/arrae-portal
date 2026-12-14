@@ -19,6 +19,7 @@ import { personalize, renderEmail, renderText, sendEmails, type EmailContent } f
 import { oneClickUrl, optedOut, unsubscribeUrl } from "@/lib/unsubscribe";
 import { finalizeConflicts, type FinalizeWork } from "@/lib/finalize";
 import { createInvite, inviteUrl, setInviteOff } from "@/lib/apply-invites";
+import { getClosedShowIds, saveClosedShowIds } from "@/lib/closed-shows";
 import { signedImageUrls } from "@/lib/images";
 import { WALLS_KEY, layoutKey, parseLayout, parseWallSetup, remapLayout, type WallLayout, type WallSetup } from "@/lib/walls";
 
@@ -718,6 +719,19 @@ export async function updateShow(showId: string, fields: ShowFields) {
   await log({ showId, kind: "show", body: `Show ${notes.length ? notes.join(", ") : `details edited: ${Object.keys(set).join(", ")}`}`, actor });
   revalidatePath("/admin", "layout");
   revalidatePath("/studio", "layout");
+}
+
+/** Mark a show as over (or reopen it). A closed show leaves "Shows in motion" and moves to Past on the Shows page. */
+export async function setShowClosed(showId: string, closed: boolean) {
+  const actor = await requireOwner();
+  const [show] = await db.select({ id: s.shows.id }).from(s.shows).where(eq(s.shows.id, showId));
+  if (!show) throw new Error("Show not found");
+  const ids = await getClosedShowIds();
+  if (closed) ids.add(showId);
+  else ids.delete(showId);
+  await saveClosedShowIds(ids);
+  await log({ showId, kind: "show", body: closed ? "Show marked as closed" : "Show reopened (no longer marked closed)", actor });
+  revalidatePath("/admin", "layout");
 }
 
 /* Photos: owners change a work's photos; anyone on the team can see them or ask the artist for better ones. */

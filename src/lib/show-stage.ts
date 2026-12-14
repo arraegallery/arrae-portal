@@ -2,6 +2,7 @@ import { and, eq, inArray, isNotNull, sql } from "drizzle-orm";
 import { db, schema as s } from "@/db";
 import { GALLERY_TZ } from "./logistics";
 import { currentStage, type ShowFacts } from "./stages";
+import { getClosedShowIds, isShowPast } from "./closed-shows";
 
 export * from "./stages";
 
@@ -16,7 +17,7 @@ const count = sql<number>`count(*)::int`;
 export async function getShowOverview(showId: string) {
   const [show] = await db.select().from(s.shows).where(eq(s.shows.id, showId));
   if (!show) return null;
-  const [[works], [selected], [sandbox], [applicants], [received], [sold], windows, [notified]] = await Promise.all([
+  const [[works], [selected], [sandbox], [applicants], [received], [sold], windows, [notified], closed] = await Promise.all([
     db.select({ n: count }).from(s.showWorks).where(eq(s.showWorks.showId, showId)),
     db.select({ n: count }).from(s.showWorks).where(and(eq(s.showWorks.showId, showId), inArray(s.showWorks.status, ["Selected", "Requested"]))),
     db.select({ n: count }).from(s.sandboxItems).where(eq(s.sandboxItems.showId, showId)),
@@ -29,6 +30,7 @@ export async function getShowOverview(showId: string) {
       .where(and(eq(s.showWorks.showId, showId), inArray(s.showWorks.status, ["Selected", "Requested"]), isNotNull(s.works.soldAt))),
     db.select({ kind: s.bookingWindows.kind }).from(s.bookingWindows).where(eq(s.bookingWindows.showId, showId)),
     db.select({ n: sql<number>`count(distinct ${s.activity.artistId})::int` }).from(s.activity).where(and(eq(s.activity.showId, showId), eq(s.activity.kind, "show-welcome"))),
+    getClosedShowIds(),
   ]);
   const facts: ShowFacts = {
     works: works.n,
@@ -41,7 +43,8 @@ export async function getShowOverview(showId: string) {
     hasDropoff: windows.some((w) => w.kind === "dropoff"),
     hasPickup: windows.some((w) => w.kind === "pickup"),
   };
-  return { show, facts, current: currentStage(show, facts, galleryToday()) };
+  const today = galleryToday();
+  return { show, facts, current: currentStage(show, facts, today), past: isShowPast(show, closed, today), markedClosed: closed.has(show.id) };
 }
 
 
@@ -50,7 +53,7 @@ export async function getAllShowOverviews() {
   const shows = await db.select().from(s.shows).where(sql`${s.shows.type} <> 'ARRAE Finds'`);
   const byShow = <T extends { showId: string | null; n: number }>(rows: T[]) => new Map(rows.map((r) => [r.showId, r.n]));
   const inShow = inArray(s.showWorks.status, ["Selected", "Requested"]);
-  const [works, selected, sandbox, applicants, received, notified] = await Promise.all([
+  const [works, selected, sandbox, applicants, received, notified, closed] = await Promise.all([
     db.select({ showId: s.showWorks.showId, n: count }).from(s.showWorks).groupBy(s.showWorks.showId),
     db.select({ showId: s.showWorks.showId, n: count }).from(s.showWorks).where(inShow).groupBy(s.showWorks.showId),
     db.select({ showId: s.sandboxItems.showId, n: count }).from(s.sandboxItems).groupBy(s.sandboxItems.showId),
@@ -61,6 +64,7 @@ export async function getAllShowOverviews() {
       .from(s.activity)
       .where(eq(s.activity.kind, "show-welcome"))
       .groupBy(s.activity.showId),
+    getClosedShowIds(),
   ]);
   const m = { works: byShow(works), selected: byShow(selected), sandbox: byShow(sandbox), applicants: byShow(applicants), received: byShow(received), notified: byShow(notified) };
   const today = galleryToday();
@@ -76,6 +80,6 @@ export async function getAllShowOverviews() {
       hasDropoff: false,
       hasPickup: false,
     };
-    return { show, facts, current: currentStage(show, facts, today), past: !!show.closesOn && today > show.closesOn };
+    return { show, facts, current: currentStage(show, facts, today), past: isShowPast(show, closed, today) };
   });
 }
