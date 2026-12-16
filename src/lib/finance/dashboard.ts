@@ -1,5 +1,6 @@
 import { and, gte, isNull } from "drizzle-orm";
 import { db, schema as s } from "@/db";
+import { loadSimplefinMeta } from "./bank";
 import { localDay } from "./compute";
 import { loadBalances, loadSales } from "./data";
 
@@ -18,11 +19,11 @@ export async function getFinanceCards(layout: (string | null)[], today: string) 
     payouts?: { dueNow: number; later: number; rows: { artistId: string; name: string; amount: number; dueOn: string | null; overdue: boolean }[] };
     sales?: { month: string; thisMonth: number; lastMonth: number; count: number; rows: { id: string; date: string; title: string; artist: string | null; net: number }[] };
     bank?: {
-      accounts: { id: string; name: string; mask: string | null; balance: number | null; lastError: string | null }[];
+      accounts: { id: string; name: string; mask: string | null; balance: number | null; balanceDate: string | null; lastError: string | null }[];
       moneyIn: number;
       moneyOut: number;
       unsorted: number;
-      rows: { id: string; date: string; description: string; amount: number; category: string | null }[];
+      rows: { id: string; date: string; description: string; amount: number; category: string | null; pending: boolean }[];
     };
   } = {};
 
@@ -55,18 +56,20 @@ export async function getFinanceCards(layout: (string | null)[], today: string) 
   if (want.has("fin-bank")) {
     const accounts = await db.select().from(s.finBankAccounts).where(isNull(s.finBankAccounts.hiddenAt));
     const visible = new Set(accounts.map((a) => a.id));
-    const txns = (await db.select().from(s.finBankTxns).where(and(gte(s.finBankTxns.postedOn, `${month}-01`)))).filter((t) => visible.has(t.accountId) && t.status !== "pending");
+    const all = (await db.select().from(s.finBankTxns).where(and(gte(s.finBankTxns.postedOn, `${month}-01`)))).filter((t) => visible.has(t.accountId));
+    const txns = all.filter((t) => t.status !== "pending");
+    const meta = await loadSimplefinMeta(accounts.map((a) => a.id));
     const counted = txns.filter((t) => t.category !== "Transfer between accounts");
     const amt = (v: string) => Number(v);
     out.bank = {
-      accounts: accounts.map((a) => ({ id: a.id, name: a.name, mask: a.mask, balance: a.balance == null ? null : Number(a.balance), lastError: a.lastError })),
+      accounts: accounts.map((a) => ({ id: a.id, name: a.name, mask: a.mask, balance: a.balance == null ? null : Number(a.balance), balanceDate: meta.get(a.id)?.balanceDate ?? null, lastError: a.lastError })),
       moneyIn: Math.round(counted.filter((t) => amt(t.amount) > 0).reduce((n, t) => n + amt(t.amount), 0) * 100) / 100,
       moneyOut: Math.round(counted.filter((t) => amt(t.amount) < 0).reduce((n, t) => n - amt(t.amount), 0) * 100) / 100,
       unsorted: txns.filter((t) => !t.category).length,
-      rows: txns
+      rows: all
         .sort((a, b) => b.postedOn.localeCompare(a.postedOn))
         .slice(0, 12)
-        .map((t) => ({ id: t.id, date: t.postedOn, description: t.counterparty || t.description, amount: amt(t.amount), category: t.category })),
+        .map((t) => ({ id: t.id, date: t.postedOn, description: t.counterparty || t.description, amount: amt(t.amount), category: t.category, pending: t.status === "pending" })),
     };
   }
   return out;

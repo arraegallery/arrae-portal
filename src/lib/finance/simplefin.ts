@@ -74,6 +74,8 @@ export async function fetchAccounts(accessUrl: string, days: number, untilDays =
   u.password = "";
   const now = Math.floor(Date.now() / 1000);
   u.searchParams.set("version", "2");
+  // Without this, Bridge leaves out everything Chase hasn't posted yet (the last few days).
+  u.searchParams.set("pending", "1");
   u.searchParams.set("start-date", String(now - Math.min(days, 89) * 86_400));
   if (untilDays > 0) u.searchParams.set("end-date", String(now - untilDays * 86_400));
   const res = await fetch(u, { headers: { Authorization: `Basic ${auth}`, Accept: "application/json" } });

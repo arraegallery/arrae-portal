@@ -185,7 +185,23 @@ export async function syncTellerAccount(accountId: string, days = 14) {
 
 const sfKey = (id: string) => `sf:${id}`;
 
-async function storeSimplefin(set: SfAccountSet, sealed: string) {
+/** What SimpleFIN said about the balance: when Chase last reported it, and the available amount. */
+export type SimplefinMeta = { balanceDate: string | null; available: number | null; pending: number; checkedAt: string };
+export const simplefinMetaKey = (accountId: string) => `simplefin_meta:${accountId}`;
+
+export async function loadSimplefinMeta(accountIds: string[]) {
+  const out = new Map<string, SimplefinMeta>();
+  if (!accountIds.length) return out;
+  const rows = await db.select().from(s.appSettings).where(inArray(s.appSettings.key, accountIds.map(simplefinMetaKey)));
+  for (const r of rows) {
+    try {
+      out.set(r.key.slice("simplefin_meta:".length), JSON.parse(String(r.value)) as SimplefinMeta);
+    } catch {}
+  }
+  return out;
+}
+
+async function storeSimplefin(set: SfAccountSet, sealed: string, recent = true) {
   const conn = new Map((set.connections ?? []).map((c) => [c.conn_id, c.org_name || c.name || null]));
   let added = 0;
   const ids: string[] = [];
@@ -210,10 +226,31 @@ async function storeSimplefin(set: SfAccountSet, sealed: string) {
     else await db.insert(s.finBankAccounts).values({ id, ...values });
     ids.push(id);
     const sign = have?.flipSign ? -1 : 1;
+    const txns = a.transactions ?? [];
+    const pendingCount = txns.filter((t) => t.pending).length;
+    if (recent) {
+      // Pending lines get a new id once Chase posts them, so drop the old pending copies first
+      // (unless Anai categorized one by hand or linked it to a payout).
+      const keep = new Set(txns.map((t) => `sf_${a.id}_${t.id}`.slice(0, 200)));
+      const stale = await db
+        .select({ id: s.finBankTxns.id, categorizedBy: s.finBankTxns.categorizedBy, payoutId: s.finBankTxns.payoutId })
+        .from(s.finBankTxns)
+        .where(and(eq(s.finBankTxns.accountId, id), eq(s.finBankTxns.status, "pending")));
+      const drop = stale.filter((r) => !keep.has(r.id) && r.categorizedBy !== "manual" && !r.payoutId).map((r) => r.id);
+      if (drop.length) await db.delete(s.finBankTxns).where(inArray(s.finBankTxns.id, drop));
+      const bd = a["balance-date"];
+      const meta: SimplefinMeta = {
+        balanceDate: bd ? new Date(bd * 1000).toISOString() : null,
+        available: a["available-balance"] != null && a["available-balance"] !== "" ? Number(money(Number(a["available-balance"]))) : null,
+        pending: pendingCount,
+        checkedAt: new Date().toISOString(),
+      };
+      const value = JSON.stringify(meta);
+      await db.insert(s.appSettings).values({ key: simplefinMetaKey(id), value }).onConflictDoUpdate({ target: s.appSettings.key, set: { value } });
+    }
     const r = await upsertTxns(
       id,
-      (a.transactions ?? [])
-        .filter((t) => !t.pending)
+      txns
         .map((t) => ({
           id: `sf_${a.id}_${t.id}`.slice(0, 200),
           postedOn: new Date((t.posted || t.transacted_at || 0) * 1000).toLocaleDateString("en-CA", { timeZone: "America/New_York" }),
@@ -221,7 +258,7 @@ async function storeSimplefin(set: SfAccountSet, sealed: string) {
           description: t.description || t.payee || t.memo || "(no description)",
           counterparty: t.payee && t.payee !== t.description ? t.payee : null,
           bankCategory: null,
-          status: "posted",
+          status: t.pending ? "pending" : "posted",
         })),
     );
     added += r.added;
@@ -242,7 +279,7 @@ export async function connectSimplefin(setupToken: string) {
   const r = await storeSimplefin(set, sealed);
   let older = 0;
   try {
-    older = (await storeSimplefin(await fetchAccounts(access, 89, 44), sealed)).added;
+    older = (await storeSimplefin(await fetchAccounts(access, 89, 44), sealed, false)).added;
   } catch {}
   return { accounts: r.ids.length, added: r.added + older, problems: sfProblems(set) };
 }

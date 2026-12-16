@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { loadSimplefinMeta } from "@/lib/finance/bank";
 import { loadBank } from "@/lib/finance/bank-data";
 import { usd } from "@/lib/finance/format";
 import { tellerApplicationId, tellerConfigured, tellerEnvironment, tellerMissing } from "@/lib/finance/teller";
@@ -18,6 +19,7 @@ export default async function FinanceBankPage({ searchParams }: { searchParams: 
   const from = `${month}-01`;
   const to = new Date(Date.UTC(y, m, 0)).toISOString().slice(0, 10);
   const { rows, accounts, categories, rules } = await loadBank({ from, to, accountId: sp.account });
+  const meta = await loadSimplefinMeta(accounts.filter((a) => a.source === "simplefin").map((a) => a.id));
   const unsorted = rows.filter((r) => !r.category);
   const shown = sp.show === "unsorted" ? unsorted : rows;
   const posted = rows.filter((r) => r.status !== "pending" && r.category !== "Transfer between accounts");
@@ -48,6 +50,9 @@ export default async function FinanceBankPage({ searchParams }: { searchParams: 
           lastSyncAt: a.lastSyncAt?.toISOString() ?? null,
           lastError: a.lastError,
           flipSign: a.flipSign,
+          balanceDate: meta.get(a.id)?.balanceDate ?? null,
+          available: meta.get(a.id)?.available ?? null,
+          pending: meta.get(a.id)?.pending ?? 0,
         }))}
         teller={tellerConfigured() ? { applicationId: tellerApplicationId(), environment: tellerEnvironment() } : null}
         tellerMissing={tellerMissing()}

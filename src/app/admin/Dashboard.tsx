@@ -514,7 +514,10 @@ function BankModule({ p }: { p?: FinanceCards["bank"] }) {
               {a.mask && <span className="text-muted"> ··{a.mask}</span>}
               {a.lastError && <span className="ml-1 text-xs text-rose-700">needs attention</span>}
             </span>
-            <span className="shrink-0 font-medium">{a.balance == null ? "" : usd(a.balance)}</span>
+            <span className="shrink-0 text-right">
+              <span className="block font-medium">{a.balance == null ? "" : usd(a.balance)}</span>
+              {a.balanceDate && <span className="block text-[11px] text-muted">as of {new Date(a.balanceDate).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "America/New_York" })}</span>}
+            </span>
           </li>
         ))}
       </ul>
@@ -530,7 +533,7 @@ function BankModule({ p }: { p?: FinanceCards["bank"] }) {
               <span className="w-14 shrink-0 text-xs text-muted">{toDate(r.date).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" })}</span>
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-sm">{r.description}</span>
-                <span className="block truncate text-xs text-muted">{r.category ?? "Not sorted yet"}</span>
+                <span className="block truncate text-xs text-muted">{r.pending ? "Pending at the bank" : r.category ?? "Not sorted yet"}</span>
               </span>
               <span className={`shrink-0 text-sm ${r.amount > 0 ? "text-emerald-700" : ""}`}>{r.amount > 0 ? `+${usd(r.amount)}` : usd(r.amount)}</span>
             </Link>

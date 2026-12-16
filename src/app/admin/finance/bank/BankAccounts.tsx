@@ -17,6 +17,9 @@ type Account = {
   lastSyncAt: string | null;
   lastError: string | null;
   flipSign: boolean;
+  balanceDate?: string | null;
+  available?: number | null;
+  pending?: number;
 };
 
 type TellerConnectApi = { setup: (o: Record<string, unknown>) => { open: () => void } };
@@ -82,7 +85,7 @@ export function BankAccounts({ accounts, teller, tellerMissing }: { accounts: Ac
     const r = await refreshBanks(id);
     setBusy(null);
     if (!r.ok) return show(false, r.error);
-    show(true, `Up to date. ${r.value.added} new transaction${r.value.added === 1 ? "" : "s"}.`);
+    show(true, r.value.added ? `${r.value.added} new transaction${r.value.added === 1 ? "" : "s"} from the bank.` : "Nothing new from the bank yet. SimpleFIN checks Chase about once a day, so today's activity can show up tomorrow.");
     router.refresh();
   }
 
@@ -203,8 +206,15 @@ function AccountCard({ a, busy, onRefresh, onReconnect, onMsg }: { a: Account; b
         {a.balance != null && <p className="font-display text-lg">{usd(a.balance)}</p>}
       </div>
       <p className="text-xs text-muted">
-        {a.source === "teller" || a.source === "simplefin" ? `${a.institution ?? "Bank"} · linked` : "Statement uploads"} · updated {when(a.lastSyncAt)}
+        {a.source === "teller" || a.source === "simplefin" ? `${a.institution ?? "Bank"} · linked` : "Statement uploads"} · checked {when(a.lastSyncAt)}
       </p>
+      {a.source === "simplefin" && (
+        <p className="mt-1 text-xs text-muted">
+          {a.balanceDate ? `Balance as Chase reported it on ${when(a.balanceDate)}` : "Chase hasn't said when this balance is from"}
+          {a.available != null && a.available !== a.balance && ` · available ${usd(a.available)}`}
+          {a.pending ? ` · ${a.pending} pending` : ""}. SimpleFIN gets new data from Chase about once a day, so the newest day or two can lag behind the Chase app.
+        </p>
+      )}
       {a.lastError && (
         <p className="mt-2 rounded-lg bg-rose-50 p-2 text-xs text-rose-900">
           {a.lastError}{" "}
